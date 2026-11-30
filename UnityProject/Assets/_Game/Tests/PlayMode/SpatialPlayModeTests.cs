@@ -1,4 +1,4 @@
-// The spatial game in play mode (AR03, 2026-11-30): the contract of spaces on the real objects of the
+﻿// The spatial game in play mode (AR03, 2026-11-30): the contract of spaces on the real objects of the
 // simulator, and a whole battle played through the panels by a hand's ray.
 //
 // SIM VERIFIED means exactly this: a scripted source in the Unity Editor, never a device. Nothing here
@@ -119,8 +119,12 @@ namespace BeyondSight.Tests
                 " initial x" + _view.Controller.InitialScale.ToString("F4") + " state " + _view.Controller.State + " gesture " + _view.Controller.Gesture.State + " left pinching " + _buf.Frame.Left.Pinching + " right pinching " + _buf.Frame.Right.Pinching + ")");
         }
 
-        /// <summary>Pinches on a pad or a gate of the battlefield until the interface has it.</summary>
-        IEnumerator Pick(bool isPad, int index)
+        /// <summary>
+        /// Pinches on a pad or a gate of the battlefield until the interface has it.
+        /// guardsBefore below zero: the pad's panel is waited for. Otherwise a card is chosen and the pinch sets the
+        /// guard: what is waited for is one guard more on the field than guardsBefore.
+        /// </summary>
+        IEnumerator Pick(bool isPad, int index, int guardsBefore = -1)
         {
             Vector3 point = _view.Controller.Space.LocalToWorld(isPad ? SpatialTarget.Pad(index) : SpatialTarget.Gate(index));
             yield return AimAt(point);
@@ -128,13 +132,15 @@ namespace BeyondSight.Tests
             float until = Time.realtimeSinceStartup + 4f;
             while (Time.realtimeSinceStartup < until)
             {
-                bool got = isPad ? (_ui.ContextTarget.HasValue && _ui.ContextTarget.Value.IsPad && _ui.ContextTarget.Value.Index == index) : _ui.RiftForced;
+                bool got = isPad ? (guardsBefore >= 0 ? GuardsOnField(_ui.Snapshot) > guardsBefore
+                    : _ui.ContextTarget.HasValue && _ui.ContextTarget.Value.IsPad && _ui.ContextTarget.Value.Index == index) : _ui.RiftForced;
                 if (got) break;
                 yield return null;
             }
             _buf.SetPinching(Handedness.Right, false);
             yield return null;
-            if (isPad) Assert.That(_ui.ContextTarget.HasValue && _ui.ContextTarget.Value.Index == index, Is.True, "pad " + index + " was picked by the hand's ray");
+            if (isPad && guardsBefore < 0) Assert.That(_ui.ContextTarget.HasValue && _ui.ContextTarget.Value.Index == index, Is.True, "pad " + index + " was picked by the hand's ray");
+            else if (isPad) Assert.That(GuardsOnField(_ui.Snapshot) > guardsBefore, Is.True, "the pinch held on pad " + index + " set the chosen guard there");
             else Assert.That(_ui.RiftForced, Is.True, "gate " + index + " was picked by the hand's ray");
         }
 
@@ -358,16 +364,26 @@ namespace BeyondSight.Tests
 
         // ---- a whole battle by hand ----
 
-        [UnityTest, Timeout(420000)]
-        public IEnumerator Interface_AWholeBattleIsPlayedByHandsAlone_AndStartedAgain()
+        static int GuardsOnField(ArSnapshot s)
         {
-            Time.timeScale = 12f;
+            int n = 0;
+            foreach (var slot in s.Slots) if (slot.Occupied) n++;
+            return n;
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Interface_AWholeBattleIsPlayedByHandsAlone_ThroughTheBoss_AndStartedAgain()
+        {
+            // The PC's game runs at 1; four times keeps the simulation's steps near the PC's and the test short.
+            // Twice the PC's pace: the rules then take steps of about 0.03 s, as the PC game does on a slow frame, and
+            // the battle with the hands' own delays on top stays inside five minutes.
+            Time.timeScale = 2f;
             yield return ConfirmPlacement();
             Assert.That(_ui.Console.Visible, Is.True, "the console is shown once the battlefield is placed");
             Assert.That(_ui.Snapshot.Phase, Is.EqualTo(RunPhase.Prep), "the battle waits in preparation");
             Assert.That(_ui.Snapshot.Wave, Is.EqualTo(0));
 
-            // Deploy two guards by hand: a pad is picked, the panel by it offers the guards, a card is pressed.
+            // Two guards by the pad's panel: a pad is picked, the panel by it offers the guards, a name is pressed.
             yield return Pick(true, 0);
             Assert.That(_ui.Context.Visible, Is.True, "the picked pad has its panel");
             yield return Press("Context", "deploy0");
@@ -384,30 +400,46 @@ namespace BeyondSight.Tests
             yield return Press("Console", "pause");
             Assert.That(_ui.Snapshot.Paused, Is.False);
 
-            // The battle, until it is decided: guards are set while there are crystals, a rift is opened when it is ready,
-            // a card is taken when the rules offer one.
-            bool riftOpened = false, cardTaken = false, riftWasActive = false;
-            float deadline = Time.realtimeSinceStartup + 200f;
-            int steps = 0, nextLog = 0;
+            // The rest of the battle the way the PC game's own scripted player plays it, by hand: bolts on the empty
+            // pads while they can be paid for (a card chosen, then a pinch on the pad: one pinch sets the guard), the
+            // link that player would open, the middle card — until 断界将 has come and the battle is decided.
+            bool riftOpened = false, cardTaken = false, bossPendingSeen = false, bossFought = false, riftWasActive = false;
+            int guardsSetByCard = 0, wavesSeen = 0;
+            float deadline = Time.realtimeSinceStartup + 460f;
+            int steps = 0;
             string info = "";
-            while (!_ui.Snapshot.Finished && Time.realtimeSinceStartup < deadline && steps++ < 500)
+            while (!_ui.Snapshot.Finished && Time.realtimeSinceStartup < deadline && steps++ < 1800)
             {
                 ArSnapshot s = _ui.Snapshot;
+                if (s.BossPending) bossPendingSeen = true;
+                if (s.BossActive) bossFought = true;
+                if (s.Wave > wavesSeen) wavesSeen = s.Wave;
+                info = "wave " + s.Wave + "/" + s.WaveCount + " " + s.Phase + " game " + s.Time.ToString("0.0") + "s enemies " + s.EnemiesAlive + " kills " + s.Kills +
+                    " crystals " + s.Crystals + " core " + s.CoreHp + " guards " + GuardsOnField(s) + " bossPending " + s.BossPending + " bossActive " + s.BossActive +
+                    " boss " + Mathf.CeilToInt(s.BossHp01 * 100f) + "% timeScale " + Time.timeScale + " real " + Time.realtimeSinceStartup.ToString("0") + "s";
                 if (s.UpgradeOpen)
                 {
-                    if (s.Upgrades.Count > 0) { yield return Press("Modal", "choose0"); cardTaken = true; }
-                    else yield return Press("Modal", "skip");
+                    int index = s.Upgrades.Count >= 2 ? 1 : 0;   // the scripted player takes the middle card
+                    yield return Press("Modal", "choose" + index);
+                    cardTaken = true;
                     continue;
                 }
                 if (s.Phase == RunPhase.Prep)
                 {
                     int slot = -1;
                     for (int i = 0; i < s.Slots.Length && slot < 0; i++) if (s.Slots[i].Unlocked && !s.Slots[i].Occupied) slot = i;
-                    int type = s.Crystals >= 50 ? 1 : s.Crystals >= 40 ? 0 : s.Crystals >= 35 ? 2 : -1;
-                    if (slot >= 0 && type >= 0)
+                    if (slot >= 0 && s.Crystals >= s.Guards[0].Cost)
                     {
-                        yield return Pick(true, slot);
-                        yield return Press("Context", "deploy" + type);
+                        if (_ui.ArmedCard != 0)
+                        {
+                            yield return Press("Console", "card0");
+                            Assert.That(_ui.ArmedCard, Is.EqualTo(0), "the card 震弩 is chosen");
+                        }
+                        int before = GuardsOnField(_ui.Snapshot);
+                        yield return Pick(true, slot, before);   // with a card chosen, the pinch sets the guard: no panel
+                        Assert.That(GuardsOnField(_ui.Snapshot), Is.EqualTo(before + 1), "a pinch held on the pad set the chosen guard there (" + info + ")");
+                        Assert.That(_ui.Context.Visible, Is.False, "with a card chosen, the pad's panel does not open");
+                        guardsSetByCard++;
                         continue;
                     }
                     yield return Press("Console", "start");
@@ -417,7 +449,7 @@ namespace BeyondSight.Tests
                 {
                     if (s.LinkActive) riftWasActive = true;
                     int row = -1;
-                    for (int i = 0; i < s.Rifts.Length; i++) if (s.Rifts[i].Ready) { row = i; break; }
+                    for (int i = 0; i < s.Rifts.Length; i++) if (s.Rifts[i].Ready && s.Rifts[i].Entry == s.SuggestedRift) { row = i; break; }
                     if (row >= 0)
                     {
                         yield return Pick(false, s.Rifts[row].Entry);
@@ -426,27 +458,29 @@ namespace BeyondSight.Tests
                         continue;
                     }
                 }
-                yield return new WaitForSecondsRealtime(0.4f);
-                s = _ui.Snapshot;
-                info = "wave " + s.Wave + " " + s.Phase + " game " + s.Time.ToString("0.0") + "s enemies " + s.EnemiesAlive + " kills " + s.Kills +
-                    " crystals " + s.Crystals + " core " + s.CoreHp + " timeScale " + Time.timeScale + " frame " + Time.frameCount + " real " + Time.realtimeSinceStartup.ToString("0") + "s";
-                if (steps >= nextLog) { nextLog = steps + 10; Debug.Log("[ARTEST] " + info); }
+                yield return new WaitForSecondsRealtime(0.25f);
             }
-            Assert.That(_ui.Snapshot.Finished, Is.True, "the battle ended within the time: " + info);
-            Assert.That(riftOpened, Is.True, "a rift was opened by hand");
-            Assert.That(_ui.Snapshot.Redirects, Is.GreaterThan(0), "and enemies went through it");
-            Assert.That(cardTaken, Is.True, "an upgrade was chosen by hand");
-            Assert.That(_ui.Snapshot.Kills, Is.GreaterThan(0), "enemies were killed");
-
-            // The result says what happened; a pinch on 再玩一次 starts a new battle through the rules.
-            Assert.That(_ui.Modal.Visible, Is.True, "the result is on show");
             ArSnapshot result = _ui.Snapshot;
-            string shown = _ui.Button("Modal", "again").Show ? "again is offered" : "again is hidden";
-            Assert.That(shown, Is.EqualTo("again is offered"));
+            Debug.Log("[ARTEST] the battle by hands alone: " + result.Result + " (" + result.ResultText + ") core " + result.CoreHp + "/" + result.CoreMaxHp +
+                ", kills " + result.Kills + ", redirects " + result.Redirects + ", guards lost " + result.GuardsLost + ", guards set by a chosen card " + guardsSetByCard +
+                ", waves " + wavesSeen + ", boss pending seen " + bossPendingSeen + ", boss fought " + bossFought + ", rift active seen " + riftWasActive + " | " + info);
+            Assert.That(bossPendingSeen, Is.True, "the battle reached the preparation before 断界将: " + info);
+            Assert.That(bossFought, Is.True, "断界将 came onto the field: " + info);
+            Assert.That(result.Finished, Is.True, "the battle was decided after the Boss: " + info);
+            Assert.That(result.Wave, Is.EqualTo(result.WaveCount), "it was decided in the last wave, the Boss's: " + info);
+            Assert.That(result.Result == RunResult.Victory || result.Result == RunResult.Defeat, Is.True, "the result is one of the two: " + result.Result);
+            Assert.That(guardsSetByCard, Is.GreaterThanOrEqualTo(2), "guards were set by a chosen card and a pinch on the pad");
+            Assert.That(cardTaken, Is.True, "a card between waves was taken by hand");
+            Assert.That(riftOpened && result.Redirects > 0, Is.True, "rifts were opened by hand and enemies went through them");
+            Assert.That(result.Kills, Is.GreaterThan(0));
+
+            // The result is on show, says what happened, and a pinch on 再玩一次 starts a new battle through the rules.
+            Assert.That(_ui.Modal.Visible, Is.True, "the result is on show");
+            Assert.That(_ui.Button("Modal", "again").Show, Is.True, "again is offered");
             yield return Press("Modal", "again");
             ArSnapshot fresh = _ui.Snapshot;
-            Assert.That(fresh.Phase == RunPhase.Prep && fresh.Wave == 0 && fresh.Crystals == 90, Is.True, "a new battle begins with what a battle begins with");
-            Assert.That(result.Result == RunResult.Victory || result.Result == RunResult.Defeat, Is.True, "the battle was decided: " + result.ResultText);
+            Assert.That(fresh.Phase == RunPhase.Prep && fresh.Wave == 0 && fresh.Crystals == 90 && GuardsOnField(fresh) == 0, Is.True, "a new battle begins with what a battle begins with");
+            Assert.That(_ui.ArmedCard, Is.EqualTo(-1), "and no card chosen");
         }
     }
 }

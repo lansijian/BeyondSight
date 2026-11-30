@@ -55,6 +55,14 @@ namespace BeyondSight.Ar
         public SpatialTarget? RiftTarget => _riftTarget;
         public bool RiftForced => _riftForced;
 
+        /// <summary>
+        /// The guard card that is chosen (-1: none). While one is chosen, a pinch held on an empty pad sets that
+        /// guard there at once — select the guard, point at the pad, pinch — and the card stays chosen for the next.
+        /// Pressing the chosen card again lets the choice go.
+        /// </summary>
+        public int ArmedCard => _armedCard;
+        int _armedCard = -1;
+
         /// <summary>A button was pressed: its panel and its name (for a sound, or a test).</summary>
         public event Action<ArPanel, string> Pressed;
 
@@ -142,9 +150,9 @@ namespace BeyondSight.Ar
             if (preview) _placementHidden = false;
 
             // Two hands take the battlefield: what was selected is let go, so nothing is ordered by accident.
-            if (working && (_contextTarget.HasValue || _riftTarget.HasValue || _riftForced))
+            if (working && (_contextTarget.HasValue || _riftTarget.HasValue || _riftForced || _armedCard >= 0))
             {
-                _contextTarget = null; _riftTarget = null; _riftForced = false;
+                _contextTarget = null; _riftTarget = null; _riftForced = false; _armedCard = -1;
                 if (s.PendingSlot >= 0 || s.RiftEntry >= 0 || s.RiftExit >= 0) _battle.ArCancel();
             }
             bool modal = s.Finished || s.UpgradeOpen;
@@ -324,8 +332,9 @@ namespace BeyondSight.Ar
                 _card[i].SetText(g.Name + "  <size=80%>" + g.Cost + "</size>");
                 _card[i].Sub(g.Text);
                 _card[i].Enabled = !s.Paused && g.Affordable;
-                _card[i].Chosen = s.SelectedGuard == i && s.Phase == RunPhase.Prep && s.PendingSlot < 0;
-                _card[i].Press = () => CardPressed(i);
+                _card[i].Chosen = _armedCard == i;
+                int typeOfCard = i;   // a for loop's variable is one variable: the lambda must keep this card's number
+                _card[i].Press = () => CardPressed(typeOfCard);
             }
             _hint.text = Hint(s);
         }
@@ -335,7 +344,9 @@ namespace BeyondSight.Ar
             ArSnapshot s = Snapshot;
             if (s == null) return;
             // A card chooses the guard: the next pad that is picked gets it. Pressing the chosen card again lets the choice go.
-            if (s.SelectedGuard == type && s.PendingSlot < 0) { if (s.RiftEntry < 0 && s.RiftExit < 0) _battle.ArCancel(); return; }
+            if (_armedCard == type) { _armedCard = -1; return; }   // the chosen card, pressed again: the choice is let go
+            _armedCard = type;
+            _contextTarget = null;
             _battle.ArSelectGuard(type);
         }
 
@@ -343,6 +354,7 @@ namespace BeyondSight.Ar
         {
             if (s.Toast != null) return s.Toast;
             if (s.Paused) return "已暂停 · 指向“继续”并捏合";
+            if (_armedCard >= 0 && _armedCard < s.Guards.Length) return "已选 " + s.Guards[_armedCard].Name + " · 指向空塔位捏合即部署 · 再捏一次卡片取消";
             if (s.LinkCooldownLeft > 0f && !s.LinkActive) return "裂隙冷却 " + Mathf.CeilToInt(s.LinkCooldownLeft) + " 秒";
             if (s.Phase == RunPhase.Prep && s.Wave == 0 && NoGuards(s))
                 return "指向守卫卡片捏合选择 · 指向塔位捏合部署 · 双手捏合可移动战场 · 然后开始潮汐";
@@ -433,7 +445,8 @@ namespace BeyondSight.Ar
             {
                 ArRiftInfo r = s.Rifts[i];
                 bool picked = _riftTarget.HasValue && !_riftTarget.Value.IsPad && (_riftTarget.Value.Index == r.Entry || _riftTarget.Value.Index == r.Exit);
-                _riftRow[i].text = (picked ? "▶ " : "") + r.EntryName + " → " + r.ExitName + (r.Ready ? "" : "   <size=85%>" + r.Why + "</size>");
+                bool due = r.Ready && r.Entry == s.SuggestedRift;
+                _riftRow[i].text = (picked ? "▶ " : "") + (due ? "★ " : "") + r.EntryName + " → " + r.ExitName + (r.Ready ? "" : "   <size=85%>" + r.Why + "</size>");
                 _riftRow[i].color = r.Ready ? ArTheme.Paper : ArTheme.PaperDim;
                 _riftGo[i].Show = r.Exit >= 0;
                 _riftGo[i].Enabled = r.Ready;
@@ -457,7 +470,7 @@ namespace BeyondSight.Ar
                 _chooseText[i] = _modal.Text("chooseText" + i, 1.2f + i * 17.6f, 4.8f, 15.8f, 10f, 1.4f, ArTheme.Paper, TextAlignmentOptions.TopLeft);
             }
             _skip = _modal.Button("skip", "跳过强化", 0.6f, 0.6f, 16f, 3.2f, ArTheme.InkLight, () => _battle.ArSkipUpgrade());
-            _again = _modal.Button("again", "再玩一次", 19f, 0.6f, 34.4f, 3.2f, ArTheme.Bronze, () => { ClearSelection(); _battle.ArRestart(); });
+            _again = _modal.Button("again", "再玩一次", 19f, 0.6f, 34.4f, 3.2f, ArTheme.Bronze, () => { ClearSelection(); _armedCard = -1; _battle.ArRestart(); });
         }
 
         void DrawModal(ArSnapshot s, bool modal)
@@ -492,7 +505,7 @@ namespace BeyondSight.Ar
             _placeConfirm = _placement.Button("placeConfirm", "确认放置", 0.6f, 0.4f, 12f, 2.8f, ArTheme.Bronze, () => Controller.Confirm());
             _placeAgain = _placement.Button("placeAgain", "重新放置", 0.6f, 0.4f, 11.8f, 2.8f, ArTheme.InkLight, () => { ClearSelection(); Controller.Replace(); });
             _placeScale = _placement.Button("placeScale", "恢复尺度", 13.0f, 0.4f, 11.8f, 2.8f, ArTheme.InkLight, () => Controller.ResetScale());
-            _restart = _placement.Button("restart", "重新开始", 25.4f, 0.4f, 12.6f, 2.8f, ArTheme.InkLight, () => { ClearSelection(); _battle.ArRestart(); });
+            _restart = _placement.Button("restart", "重新开始", 25.4f, 0.4f, 12.6f, 2.8f, ArTheme.InkLight, () => { ClearSelection(); _armedCard = -1; _battle.ArRestart(); });
             _placeCancel = _placement.Button("placeCancel", "收起", 39.0f, 0.4f, 12.4f, 2.8f, ArTheme.InkLight, () => _placementHidden = true);
         }
 
@@ -515,7 +528,19 @@ namespace BeyondSight.Ar
         /// <summary>A pad or a gate was picked by the controller: the pad's panel, or the rift panel on that gate, opens.</summary>
         public void Pick(SpatialTarget target)
         {
-            if (target.IsPad) { _contextTarget = target; _riftTarget = null; _riftForced = false; }
+            if (target.IsPad)
+            {
+                _riftTarget = null; _riftForced = false;
+                // A card chosen and an empty, open pad that can be paid for: the guard is set by this one pinch.
+                // (The rules decide; refused, the pad's panel opens and says why.)
+                ArSnapshot s = Snapshot;
+                if (_armedCard >= 0 && s != null && _armedCard < s.Guards.Length && target.Index < s.Slots.Length)
+                {
+                    ArSlotInfo pad = s.Slots[target.Index];
+                    if (!pad.Occupied && pad.Unlocked && s.Phase != RunPhase.Finished && _battle.ArDeploy(_armedCard, target.Index)) return;
+                }
+                _contextTarget = target;
+            }
             else { _riftTarget = target; _riftForced = true; _contextTarget = null; }
         }
 

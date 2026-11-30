@@ -64,6 +64,8 @@ namespace BeyondSight.Battle
         public bool LinkActive;
         public float LinkLeft, LinkCooldownLeft;
         public int RiftCost;
+        /// <summary>The entry of the link the game's own scripted player would open now (the one enemies are at), -1 when none is due.</summary>
+        public int SuggestedRift = -1;
         public float RiftDuration, RiftCooldown;
         public ArGuardInfo[] Guards;
         public ArSlotInfo[] Slots;
@@ -126,6 +128,7 @@ namespace BeyondSight.Battle
                 LinkLeft = s.LinkActive ? Mathf.Max(0f, s.LinkActiveUntil - s.Time) : 0f,
                 LinkCooldownLeft = Mathf.Max(0f, s.LinkReadyAt - s.Time),
                 RiftCost = config.riftCost,
+                SuggestedRift = SuggestedLink(s),
                 RiftDuration = config.riftDurationS,
                 RiftCooldown = config.riftCooldownS,
                 UpgradeOpen = _upgrade.IsOpen,
@@ -162,7 +165,8 @@ namespace BeyondSight.Battle
             {
                 int entry = Battlefield.Entries[i];
                 int exit = s.ChartExit != null && i < s.ChartExit.Length && s.ChartExit[i] >= 0 ? s.ChartExit[i] : -1;
-                bool permitted = exit >= 0 && Battlefield.IsPermittedPair(i, exit >= 0 ? System.Array.IndexOf(Battlefield.Exits, exit) : -1);
+                // Whether a link may be opened is the rules' own verdict for this wave's chart (the fixed table of pairs is one chart mode only).
+                bool permitted = exit >= 0 && s.IsLinkAllowed(entry, exit);
                 string why = "";
                 if (s.Phase != RunPhase.Prep && s.Phase != RunPhase.Wave) why = "现在不能开启";
                 else if (s.LinkActive) why = "联结进行中";
@@ -185,6 +189,17 @@ namespace BeyondSight.Battle
             snapshot.Redirects = CountLog(BeyondSight.Core.Rules.EventType.RiftRedirected);
             snapshot.GuardsLost = CountLog(BeyondSight.Core.Rules.EventType.GuardDestroyed);
             return snapshot;
+        }
+
+        // What the scripted player of the PC game does about rifts (BattleController.AutoPlay), read for a player of
+        // the spatial interface: the link it would open now, as an entry node; -1 when it would open none.
+        int SuggestedLink(GameState s)
+        {
+            if (s.Phase != RunPhase.Wave || s.LinkActive || s.Time < s.LinkReadyAt || s.RiftEnergy < s.Config.riftCost) return -1;
+            int pick = PickAutoLink();
+            if (pick < 0) return -1;
+            s.GetLink(pick, out int entry, out int exit);
+            return entry;
         }
 
         int CountLog(BeyondSight.Core.Rules.EventType type)

@@ -51,10 +51,13 @@ keeps the place. A hand that is lost ends the gesture and keeps the last valid p
 pinches, one hand may act again. While a panel is the nearer thing under the ray, the pad behind it is not
 picked; a pad before a panel is.
 
-A whole battle by hand: pick a pad (hold the pinch on its marker), its panel, hold on a guard's name,
-*开始潮汐* on the tray; when a wave runs, pick a gate, *开启* on the row that is ready; after the wave, hold on
-a card; and so on to the result and *再玩一次*. Every order goes through the rules (`BattleController.Spatial`,
-then `Send`). The look of the panels was judged on real renders (`SpatialScreenshotTests`): a canvas shows its
+A whole battle by hand, two ways to set a guard: pick a pad (hold the pinch on its marker), its panel, hold
+on a guard's name; or hold on a guard card on the tray (it turns jade: chosen), then hold the pinch on an empty
+pad — that one pinch sets the guard there, and the card stays chosen for the next pad (hold on it again to let
+the choice go). Then *开始潮汐* on the tray; when a wave runs, pick a gate and hold on *开启* (the row the
+game's own scripted player would open is marked ★); after the wave, hold on a card; and so on through the
+fourth wave and 断界将 to the result and *再玩一次*. Every order goes through the rules
+(`BattleController.Spatial`, then `Send`). The look of the panels was judged on real renders (`SpatialScreenshotTests`): a canvas shows its
 face towards −z, a Filled image with an amount of 0 drew its whole rectangle, and a panel before the
 battlefield's near edge was hidden by the island's front.
 
@@ -66,7 +69,9 @@ game on a head and hands; the contract of spaces on the real objects (markers on
 places and scales, the ray hits what the eye sees, the head's pose does not change with the place, the panels
 keep a real size, two hands move the battlefield the same at twice the scale); two hands press nothing and a
 hold dropped by a lost hand presses nothing; the Chinese of the panels can be drawn; **a whole battle played
-by hands alone and started again**. The controller's own behaviour is in the EditMode tests of
+by hands alone through the fourth wave and 断界将 to the result, and started again** — it asserts that the
+preparation before the Boss and the Boss itself were reached, and logs the outcome. The controller's own
+behaviour is in the EditMode tests of
 `SpatialBattlefieldTests`. Screenshots on demand: `SpatialScreenshotTests` (explicit; it needs a graphics
 device, so it is run without `-nographics`).
 
