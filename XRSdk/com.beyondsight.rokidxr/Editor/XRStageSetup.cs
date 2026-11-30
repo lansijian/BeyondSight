@@ -122,7 +122,10 @@ namespace BeyondSight.XR.Editor
 
         static void SetActiveInputHandler(int value)
         {
-            var so = new SerializedObject(PlayerSettings.GetPlayerSettings());
+            // The player settings as a serialized object: PlayerSettings has no public getter for them.
+            var settings = Unsupported.GetSerializedAssetInterfaceSingleton("PlayerSettings");
+            if (settings == null) throw new InvalidOperationException("[XRSTAGE] the player settings could not be reached");
+            var so = new SerializedObject(settings);
             SerializedProperty p = so.FindProperty("activeInputHandler");
             if (p == null) throw new InvalidOperationException("[XRSTAGE] activeInputHandler was not found in the player settings");
             p.intValue = value;
