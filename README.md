@@ -2,7 +2,7 @@
 
 **《界隙 BeyondSight》** 是一款 PC 上的东方仙侠风格机器文明塔防游戏：敌人在三条路线上向界核推进，玩家在守卫位上布置守卫，并用有限的裂隙能量把敌人从一条路线改道到另一条路线。四潮之后是决战。
 
-这个仓库是游戏的 **Q197 基线**：当前可构建、可测试的 PC 版本。AR 版本（Rokid 眼镜、双手追踪、空间锚定、炮台主动接管）尚未开始开发，见下文"后续方向"。
+这个仓库是游戏的 **Q197 基线**：当前可构建、可测试的 PC 版本。AR 版本（Rokid 眼镜、双手追踪、空间锚定、炮台主动接管）在各自的分支上开发，还没有在设备上运行过，见下文"后续方向"。
 
 ---
 
@@ -12,8 +12,8 @@ energy to carry enemies from one lane to another through rift gates (裂隙). Fo
 Boss fight.
 
 This repository is the **Q197 baseline** of the game: the PC version as it builds and tests today.
-The AR version (Rokid glasses, hand tracking, spatial anchors, taking over a turret by hand) has not
-been started; see "Roadmap".
+The AR version (Rokid glasses, hand tracking, spatial anchors, taking over a turret by hand) is in
+development on its own branches and has not run on a device; see "Roadmap".
 
 ## Status
 
@@ -22,7 +22,7 @@ been started; see "Roadmap".
 | Played on | Windows 10/11 x64, mouse and keyboard |
 | Engine | Unity **2022.3.62f3c1**, Universal RP 14.0.12 |
 | Rules | Three guards (bolt, piercer, frost), three enemies (armoured soldier, spearman, runner), four waves, the Boss 断界将, 26 upgrades, a rift chart rolled per wave |
-| Tests | 111 EditMode tests of the baseline, 12 more of the input layer, 1 PlayMode test of the simulation launch — all passing |
+| Tests | 111 EditMode tests of the baseline, 35 more of the input and spatial layers, 2 PlayMode tests of the simulation launches — all passing |
 | Scripted battle | A standard battle played by the scripted player ends with event-log hash `aa7b506143cf` |
 | Not in this version | Save to disk and continue, a difficulty choice, moving a guard or buying a pad from the HUD, touch input, any AR feature, an Android build |
 
@@ -38,8 +38,10 @@ BeyondSight/
 │  │  ├─ Runtime/Core/Rules/     BeyondSight.Core, the rules: pure C#, no UnityEngine
 │  │  ├─ Runtime/Boot/           start-up, world assembly, camera rig, capture and measurement tools
 │  │  ├─ Runtime/Battle/         the battle adapter, the HUD, views, effects, sound, settings
+│  │  ├─ Runtime/Input/          the input layer: sources are interchangeable (desktop, simulated, device)
+│  │  ├─ Runtime/Spatial/        placing the battlefield in a room and moving it with two hands (AR)
 │  │  ├─ Editor/                 build entry, material builder, look set-up, import rules
-│  │  ├─ Tests/EditMode/         the 111 tests
+│  │  ├─ Tests/EditMode/         the EditMode tests
 │  │  ├─ Art/, Resources/        materials, textures, shaders, models, HUD pictures, pipeline assets
 │  │  └─ Settings/               the URP pipeline and renderer assets
 │  ├─ Packages/                  manifest and lock file (Unity registry packages only)
@@ -66,7 +68,7 @@ M switches the sound, Esc cancels. W A S D or the arrows move the camera, Q and 
 +/- zoom, F returns to the home view, F11 switches full screen. The settings panel (gear, top right) has
 display, sound and the keys.
 
-**Tests** (111, about a minute after the first open):
+**Tests** (146 EditMode, about a minute after the first open; `-Platform PlayMode -Tag my_playmode` runs the 2 PlayMode tests):
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File Tools\unity_tests.ps1 -Tag my_tests
@@ -86,7 +88,7 @@ The step-by-step guide, what each tool needs, and the parts that are not verifie
 | Document | Content |
 |---|---|
 | [`Docs/ARCHITECTURE.md`](Docs/ARCHITECTURE.md) | Start-up, the rules core, the battle adapter, towers, rifts, upgrades, the Boss, UI, camera, audio, input, tests, module boundaries |
-| [`Docs/BUILD_GUIDE.md`](Docs/BUILD_GUIDE.md) | From a clone to a running game, the tests and a PC build; paths to adapt; Android marked NOT TESTED |
+| [`Docs/BUILD_GUIDE.md`](Docs/BUILD_GUIDE.md) | From a clone to a running game, the tests and a PC build; paths to adapt; where the Android XR build is made |
 | [`Docs/BASELINE_Q197.md`](Docs/BASELINE_Q197.md) | Where the baseline comes from, what was verified, known defects |
 | [`Docs/DEVELOPMENT_STATUS.md`](Docs/DEVELOPMENT_STATUS.md) | Implemented, partial, missing; AR technical base; blockers and technical debt |
 | [`Docs/THIRD_PARTY_NOTICES.md`](Docs/THIRD_PARTY_NOTICES.md) | The CC0 textures and sky the game ships, and how to restore the sources for the art tools |
@@ -111,23 +113,26 @@ The PC game is the rules and content base for an AR version on Rokid AR Studio (
 Station Pro). The work runs in six phases, AR01 to AR06 (`Docs/AR_ROADMAP.md`); where it stands is in
 `Docs/AR_STATUS.md`.
 
-- **In development — AR01, the foundation** (branch `feature/ar01-foundation`): the Rokid UXR SDK 3.0.3
-  identified and built into a minimal XR APK in an isolated probe project; the game's input read through a
-  small input layer (desktop, simulated and device sources are interchangeable); a simulation scene
-  (`Assets/_Game/Scenes/XRSimulation.unity`) in which the Editor plays the game on a simulated XR source;
-  a Rokid adapter package (`XRSdk/`) that is not part of the PC game.
-- **Planned.** An AR session on the device, the battlefield placed on a spatial anchor and scaled to the
-  room, a first-person view from the headset.
-- **Planned.** Hand tracking as the way to play: pointing to choose, pinching or grabbing to place a
-  guard on a pad, gestures to open a rift link.
+- **Done, waiting for the device — AR01, the foundation** (branch `feature/ar01-foundation`): the Rokid
+  UXR SDK 3.0.3 identified and built into a minimal XR APK in an isolated probe project; the game's input
+  read through a small input layer (desktop, simulated and device sources are interchangeable); a
+  simulation scene (`Assets/_Game/Scenes/XRSimulation.unity`) in which the Editor plays the game on a
+  simulated XR source; a Rokid adapter package (`XRSdk/`) that is not part of the PC game.
+- **In development — AR02, the spatial battlefield** (branch `feature/ar02-spatial`): each hand on its
+  own as input; the whole battlefield as one object with its own place in a room (`BattlefieldSpace`),
+  placed by pointing and moved with two hands (translate, scale, rotate); the same scene as a simulator
+  of head and hands; the Rokid XR build of the game made from a commit in a staged workspace
+  (`Tools/xr/`), so that the PC game's manifest never holds the SDK. Nothing of it has run on a device.
+- **Planned.** A world-space interface in place of the screen-space HUD, so the battle can be played by
+  hand: pointing to choose, pinching or grabbing to place a guard on a pad, gestures to open a rift link.
 - **Planned.** Taking over a guard by hand: the player aims a guard's weapon and fires it, beside the
   guards that fire on their own. The rules have no command for this today.
-- **Planned.** A world-space interface in place of the screen-space HUD, an Android build, the device's
-  input and rendering settings.
+- **Planned.** The device's rendering settings, comfort, frame rate and heat; the device acceptance list.
 
-The PC game is unchanged by AR01: same rules, same battle, no XR package in its manifest. What the AR
-version still needs from the code is written down in `Docs/DEVELOPMENT_STATUS.md`, sections 5 and 6; what
-is known about the device and its SDK in `Docs/ROKID_DEVICE_MATRIX.md`.
+The PC game is unchanged by AR01 and AR02: same rules, same battle, same standard battle hash, no XR
+package in its manifest. What the AR version still needs from the code is written down in
+`Docs/DEVELOPMENT_STATUS.md`, sections 5 and 6; what is known about the device and its SDK in
+`Docs/ROKID_DEVICE_MATRIX.md`.
 
 ## Licence
 

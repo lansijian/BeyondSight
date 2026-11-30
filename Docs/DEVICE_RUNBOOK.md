@@ -1,33 +1,63 @@
 # Device runbook
 
-How the game is simulated on the PC, built for Android, put on Rokid AR Studio and checked there. Each
-section says how far it has been executed (AR01, 2026-11-30). Status words: `Docs/AR_STATUS.md`.
+How the game is simulated on the PC, built for Android (the PC game and the Rokid XR build), put on Rokid
+AR Studio and checked there. Each section says how far it has been executed (AR02, 2026-11-30). Status
+words: `Docs/AR_STATUS.md`.
 
 ## 1. Simulation on the PC — SIM VERIFIED
 
-No device and no SDK is needed.
+No device and no SDK is needed; the PC game has no Rokid package.
 
-- In the Editor (Unity 2022.3.62f3c1, project folder `UnityProject`): open
-  `Assets/_Game/Scenes/XRSimulation.unity` and press **Play**. The scene holds one object, `XRSimulationBoot`,
-  which makes the game boot as an *XRSimulation* launch: the PC camera, the battle, and
-  `SimulatedInputDriver`, which feeds the simulated XR source (`SimulatedXRInputProvider`) from the PC's own
-  mouse and keyboard. The battle then reads that source exactly as a device build will read the Rokid source.
-- The same in a Player: `BeyondSight.exe -bsLaunch xrsim` (or `-bsLaunch desktop` to force the PC launch,
-  `-bsLaunch rokid` to select the device launch, which has no XR rig yet).
-- Keys: as the PC game (1 2 3, Enter, Esc, Space, R, P, M; camera W A S D, Q E, wheel, + -, F). **F9** loses
-  the hands: everything held is let go and nothing is held until **F10** brings tracking back.
-- The overlay at the top left says `SIMULATION - not a device`, the source, tracking, launch mode, pointer
-  and pinch. It is built into the Editor and development builds only.
-- What the simulation does **not** exercise: the IMGUI controls of the HUD still take the real mouse events,
-  and there is no head pose, no hand joints and no battlefield in space yet. Those come with AR02 (space and
-  hands) and AR03 (native interface).
+**The spatial simulator.** In the Editor (Unity 2022.3.62f3c1, project folder `UnityProject`) open
+`Assets/_Game/Scenes/XRSimulation.unity` and press **Play**. The scene's one object starts
+`SpatialSimulator` (Editor and development builds only): a head camera and two made-up hands that write
+the same `ISpatialInputSource` the Rokid source writes. The game is then started the way the Rokid boot
+starts it — the camera under `LaunchContext.RigPlacement`, the battlefield placed by
+`SpatialBattlefieldController` — so the simulator drives the one production path. The overlay at the top
+left says `SPATIAL SIMULATOR - SIMULATED, not a device`.
 
-Automated: the PlayMode test `XRSimulationPlayModeTests` boots the game on the simulated source and gives an
-action through it to the rules.
+| Key | What it does |
+|---|---|
+| **F1 / F2 / F3 / F4** | what the mouse moves: left hand / right hand / both hands / head only |
+| mouse | moves the selection in the view plane, at the hands' depth |
+| hold **Left Shift** | pinch (in "both", both hands pinch) |
+| **[** and **]** | hands nearer / farther |
+| **T** / **Y** (both) | hands closer / farther apart — the battlefield scales |
+| **G** / **H** (both) | turn the line between the hands — the battlefield turns about the vertical |
+| **W A S D** or arrows, **Q** / **E** | move the head; down / up |
+| hold the **right mouse button** and move | look around |
+| **F5** / **F6** | left hand lost / right hand lost |
+| **F7** or **F9** | all lost (head too); **F8** or **F10**: back |
+| **F12** | place the battlefield again (it follows the ray until confirmed) |
+| **Tab** | confirm the placement (a pinch with the ray on the panel's button does the same) |
+
+What is visible: spheres for thumb tip, index tip and pinch point of each hand, the rays, the two hands'
+midpoint while a two-hand gesture is at work, the extent of the battlefield, a marker on every pad and
+rift gate (gold under the ray, orange when picked), the panel of orders — *Confirm place*, *Place again*,
+*Reset scale*, *Cancel* — with the state and the scale, above the battlefield's far corner.
+
+What starts: the battlefield comes up at 0.9 m wide on a plane 35 cm below the eyes, a metre ahead, and
+follows the pointing hand's ray until it is confirmed. Both hands pinching for 0.15 s begin a
+manipulation; moving the midpoint translates, the distance scales (0.6–2.0 of the placed scale), the turn
+of the line rotates. Letting go keeps the place. A hand that is lost ends the gesture and keeps the last
+valid place; nothing moves until a new gesture begins.
+
+What the simulation does **not** exercise: the IMGUI HUD of the battle (it still takes the real mouse and
+is not drawn into a headset), hand tracking, a real room. Those are AR03 and the device.
+
+Automated: PlayMode test `SpatialSimulation_TheSceneStartsTheGameOnAHeadAndHands_…`; the controller's
+behaviour (placing, translate, scale, turn, loss, return, mutual exclusion, picking pads and gates after
+a transform, orders, head tracking lost) in the EditMode tests of `SpatialBattlefieldTests`.
+
+**The pointer simulation of AR01** (the battle on a simulated pointer and buttons, F9/F10 for the hands)
+is kept for its PlayMode test and is started by `BootEntry.StartGame()` with the XRSimulation mode when
+no spatial source is bound; in a Player with `-bsLaunch xrsim`.
 
 ```
 D:\Unity\Editor\Unity.exe -batchmode -nographics -projectPath UnityProject -runTests -testPlatform PlayMode -testResults Evidence\playmode.xml -logFile Evidence\unity_playmode.log
 ```
+
+(`Tools\unity_tests.ps1 -Platform PlayMode -Tag <name>`; `-Filter <name>` runs one fixture or test.)
 
 ## 2. Android toolchain
 
@@ -39,121 +69,133 @@ D:\Unity\Editor\Unity.exe -batchmode -nographics -projectPath UnityProject -runT
 | NDK | 23.1.7779620 (r23b) | same, NDK |
 | adb | `D:\Android\Sdk\platform-tools\adb.exe` (not on `PATH`) | — |
 
-Rokid UXR 3.0.3 asks for: Minimum API Level 28, ARM64 only, IL2CPP, OpenGL ES 3 (the SDK's fixer would also
-force the internet permission, switch off optimized frame pacing, and set Portrait as the default
-orientation; its colour-space and graphics-API checks are switched off — `Docs/ROKID_DEVICE_MATRIX.md`).
-
-**A project path with characters outside ASCII cannot build an APK** (Unity: "Invalid project path …
-Android Tools don't work properly with non-ASCII paths"). The development clone is under such a path:
-build Android from a clone at an ASCII-only path. `Tools\android_build.ps1` refuses to start otherwise.
+Rokid UXR 3.0.3 asks for: Minimum API Level 28, ARM64 only, IL2CPP, OpenGL ES 3; the adapter sets them.
+Unity's Android tools refuse a project path with characters outside ASCII, and one build was lost to a
+cleanup of the system's temporary folder: the staged build below has an ASCII path and a `TEMP`/`TMP` of
+its own (`E:\Rokid2027\BeyondSight-BuildTemp`).
 
 ## 3. Building an APK
 
-### 3.1 The isolated probe (the Rokid SDK and the official rig)
+### 3.1 The Rokid XR build of the game — the staged workspace
 
-The probe project is not part of the repository. It lives at `E:\Rokid2027\BeyondSight-XRProbe` and holds:
-URP 14.0.12, the scoped registry `https://npm.rokid.com/` (`com.rokid`), `com.rokid.xr.unity` 3.0.3, the
-SDK's own sample scenes under `Assets/UXRSamples`, a copy of the game's input contract, the adapter package
-as an embedded package, and one Editor script, `XRProbeSetup.cs`:
-
-```
-D:\Unity\Editor\Unity.exe -batchmode -nographics -projectPath E:\Rokid2027\BeyondSight-XRProbe -quit -executeMethod XRProbeSetup.Prepare   -logFile <log>   % settings, XR features, the minimal scene
-D:\Unity\Editor\Unity.exe -batchmode -nographics -projectPath E:\Rokid2027\BeyondSight-XRProbe -quit -executeMethod XRProbeSetup.BuildApk  -logFile <log>   % APK
-```
-
-`Prepare` does what the SDK's "Project Environment Fix" and the XR Plug-in Management window do, by script:
-the Android player settings, a URP asset, the XR settings asset, the OpenXR loader for Android, the OpenXR
-package settings and their feature sets, and the Rokid features enabled (the five Rokid features and Unity's
-Hand Tracking Subsystem). `MakeScene` saves `Assets/XRProbe/XRMin.unity`: the official `RKCameraRig`
-prefab, a ground plane and a cube. `BuildApk` writes `Builds/Android/xr-probe/beyondsight-xr-probe.apk`
-(package `com.beyondsight.xrprobe`) and `Builds/Android/xr-probe-report.txt`.
-
-To recreate the probe on another machine: make an empty project, put this in `Packages/manifest.json` —
-`com.unity.render-pipelines.universal` 14.0.12, `com.unity.inputsystem` 1.8.1, `com.unity.textmeshpro`
-3.0.9, `com.unity.ugui` 1.0.0, `com.rokid.xr.unity` 3.0.3, `com.unity.modules.androidjni`,
-`com.unity.modules.unitywebrequesttexture`, the usual modules (animation, audio, imageconversion, imgui,
-jsonserialize, particlesystem, physics, ui, uielements, unitywebrequest, video), and the scoped registry —
-then copy `Tools/xrprobe/XRProbeSetup.cs` (this repository) into the project's `Assets/Editor/` and run
-the two commands. `Active Input Handling` has to be "Both" or "Input System Package (New)".
-
-Status of the probe (2026-11-30): packages resolved, compiled, configured; the minimal scene made; the APK
-built (APK BUILT, 37.9 MB). The official rig does not run in the Editor without a device or the Emulator
-(`Docs/ROKID_DEVICE_MATRIX.md`, section 2a). Start Unity with a temporary folder of the probe's own
-(`TEMP` and `TMP` pointing into it): one build was lost to a cleanup of the system's temporary folder.
-
-### 3.2 The game
+The XR build is made from a commit, never from a working tree, and never by keeping a second copy of the
+game. `Tools\xr\prepare_xr_stage.ps1` exports the commit (plain `git archive`: no history, no Library, no
+evidence) into `E:\Rokid2027\BeyondSight-XRBuild\<first 12 of the sha>` and writes the XR manifest over the
+game's: the Rokid registry (`https://npm.rokid.com/`, scope `com.rokid`), `com.rokid.xr.unity` 3.0.3,
+Input System 1.8.1, the two modules the SDK needs and does not declare, and the adapter
+`com.beyondsight.rokidxr` from the same commit (`file:../../XRSdk/com.beyondsight.rokidxr`). The PC
+game's own manifest is not touched and keeps Input System 1.7.0 and no XR package.
 
 ```
-git clone git@github.com:lansijian/BeyondSight.git E:\bs-android\BeyondSight      % an ASCII-only path
-cd E:\bs-android\BeyondSight
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools\android_build.ps1 -Build ar01
+cd E:\Rokid2027\界隙\BeyondSight-Development
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\xr\prepare_xr_stage.ps1 -SourceRepo . -Commit <sha>
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\xr\build_rokid.ps1 -Stage E:\Rokid2027\BeyondSight-XRBuild\<sha12> [-Name rokid] [-Dev]
 ```
 
-Output: `Builds\Android\ar01\BeyondSight.apk` and `BUILD_INFO.txt`. Package `com.beyondsight.game`, version
-from the Player settings (`1.0`), minimum API 28, ARM64, IL2CPP, OpenGL ES 3. `-Dev` makes a development
-build (script debugging, the overlay). The entry point is `BeyondSight.EditorTools.BootBuild.BuildAndroid`;
-the PC entry `BuildPlayer` is unchanged and switches the editor back to the Windows platform itself.
+`build_rokid.ps1` takes the Unity lock, runs `BeyondSight.XR.Editor.XRStageSetup.Prepare` (the Android
+settings, the OpenXR loader for Android with Rokid's five features and Unity's Hand Tracking — the steps
+that worked in the probe of AR01 — and the XR launch scene `XRLaunch.unity`, which holds one object), then
+`XRStageSetup.BuildApk`. It accepts the result only on evidence: the APK and its `BUILD_INFO.txt` written
+by that run, no compile error, no shader error, no failed build in the logs, the package read from the
+APK (`com.beyondsight.game`), the XR native libraries and the game's data in it. Output:
+`<stage>\Builds\Android\<name>\BeyondSight.apk`.
 
-What the game's APK contains in AR01: the PC battle, played with the PC camera — no XR runtime (the Rokid
-SDK is not in the game's manifest; `AGENTS.md` section 3 and `XRSdk/…/README.md` say why). A launch on the
-glasses before AR02 would show the PC battle without head tracking and without a way to give input.
+Measured on the development machine (2026-11-30, commit `6f2686ecdb41…`): a new stage opens and imports the
+game in about 2½ minutes, `prepare` took 3 min 39 s and the build 7 min 46 s; the APK is 85.9 MB with
+0 build errors. What cost runs on the way, for the next script: `tar` on this machine is GNU tar, which
+reads `E:` in an archive name as a remote host (the script gives it relative paths); a PowerShell string
+that opens with `'` and closes with `"` keeps a whole script from parsing — parse a script with
+`[System.Management.Automation.Language.Parser]::ParseFile` before a long run; and code that is not in the
+PC project is compiled for the first time in the stage, where the Android player compile is a second
+gate after the Editor's.
 
-Launch arguments (`-bsLaunch`, the `-bs*` evidence switches) are read in every build; separating them into
-development builds only is not done yet.
+The first APK with the game in it: `E:\Rokid2027\BeyondSight-XRBuild\6f2686ecdb41\Builds\Android\rokid\BeyondSight.apk`
+(sha256 `ae1dc23dcc3f5df53d9b990e5546eb0ba65ab8b0000dc8ecdc767dcd636e50e4`), never installed anywhere.
+
+What the XR launch does (`XRSdk/com.beyondsight.rokidxr/Runtime/BeyondSightXrBoot.cs`): AppRoot →
+SpatialAnchorRoot → XrRigPlacement → the official `RKCameraRig` (its camera is the only camera and its
+listener the only one); the SDK's gesture module; `RokidSpatialInputSource`; `XRSessionController`
+(observing when XR Plug-in Management starts the loader itself, as it is set to here); then
+`BootEntry.StartGame()`. The game makes no camera of its own, no tactical camera, and in AR shows no
+skybox, no fog and no far mountains with the cloud sea: the room is the background, the floating
+battlefield stays. When the XR runtime fails, a text in front of the camera says `XR FAILED` and the log
+has `[XR] FAILED: …`; there is no fallback to the desktop.
+
+The stage is a build artefact: not committed, nothing in it edited by hand, made again for each commit.
+
+### 3.2 The PC game as a plain Android app
+
+`Tools\android_build.ps1 -Build <name>` (entry `BootBuild.BuildAndroid`) still builds the PC battle as an
+Android app. Since AR02 an Android build without `-bsLaunch desktop` is a RokidDevice launch, and that
+needs the rig the XR build brings: a plain Android build of the PC game has no camera to show anything.
+NOT TESTED in AR02.
+
+### 3.3 The isolated probe of AR01
+
+`E:\Rokid2027\BeyondSight-XRProbe` (the SDK alone, its samples, a minimal scene and its APK) is kept as
+it was; its script is `Tools/xrprobe/XRProbeSetup.cs`.
 
 ## 4. Installing on the device
 
-The install script is AR06's work. Until then, by hand (all NOT TESTED — no device has been connected):
-
 ```
-D:\Android\Sdk\platform-tools\adb.exe devices -l                                   % one line per device: serial, state, model
-D:\Android\Sdk\platform-tools\adb.exe -s <serial> install -r <apk>
-D:\Android\Sdk\platform-tools\adb.exe -s <serial> shell dumpsys package com.beyondsight.game | findstr versionName
-D:\Android\Sdk\platform-tools\adb.exe -s <serial> shell cmd package resolve-activity --brief com.beyondsight.game
-D:\Android\Sdk\platform-tools\adb.exe -s <serial> shell am start -n <package>/<activity>
-D:\Android\Sdk\platform-tools\adb.exe -s <serial> logcat -d -t 500 > logcat.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\xr\install_rokid.ps1 -Action check
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\xr\install_rokid.ps1 -Action info
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\xr\install_rokid.ps1 -Action install -Apk <apk> [-Serial <serial>]
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\xr\install_rokid.ps1 -Action launch  [-Serial <serial>]
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\xr\install_rokid.ps1 -Action logcat  [-Serial <serial>] [-LogcatLines 500]
 ```
 
-The package and the launcher activity are read from the built APK, never guessed (`aapt dump badging` on
-the APK gives both). With several devices attached, every command names its serial: nothing is ever sent
-to all devices. With no device attached, the item is NOT TESTED and the port is not scanned again.
+`check` lists the devices (`adb devices -l`) and reads model, Android release, SDK, ABI and firmware of the
+one it will use; `install` does `adb -s <serial> install -r` and reads the version back; `launch` resolves
+the launcher activity from the device (`cmd package resolve-activity`) and starts it; `logcat` writes a
+bounded log and prints the lines that begin with `[XR]`, `[HOST]`, `[CAMERA]`, `[SPATIAL]`, `[WORLD]`.
+One device at a time: with several attached and no `-Serial` it refuses; with none it says NOT TESTED once
+and exits — it never waits or scans again.
 
-## 5. Device preparation (AR06) — NOT TESTED
+## 5. Device preparation — NOT TESTED
 
 Developer options and USB debugging on Station Pro; Max Pro connected to Station Pro; the ADB authorisation
-dialogue accepted on the device; model, system version and ABI read with `adb shell getprop`; the Rokid
-firmware version compared with the SDK's compatibility list; the official sample (`uxr000-HelloRokid` or
-`uxr001-HeadTracking`) installed and run first.
+dialogue accepted on the device; the model, system version and ABI read with `-Action check`; the Rokid
+firmware compared with the SDK's compatibility list; first the probe's APK, then the game's.
 
 ## 6. Acceptance list on the device — all NOT TESTED
 
-| # | Item | Status |
-|---|---|---|
-| 1 | The APK installs and starts | NOT TESTED |
-| 2 | Real 6DoF head tracking | NOT TESTED |
-| 3 | Left and right eye shown correctly | NOT TESTED |
-| 4 | The battlefield is placed and can be re-placed | NOT TESTED (AR02) |
-| 5 | Hand tracking | NOT TESTED |
-| 6 | Pinch confirms | NOT TESTED |
-| 7 | Two hands translate, rotate, scale | NOT TESTED (AR02) |
-| 8 | Guards and rifts picked by ray | NOT TESTED (AR03) |
-| 9 | Upgrade chosen | NOT TESTED (AR03) |
-| 10 | A guard taken over | NOT TESTED (AR04) |
-| 11 | Tracking lost and back | NOT TESTED |
-| 12 | Pause, background, resume | NOT TESTED |
-| 13 | Four waves and the Boss to the end | NOT TESTED |
-| 14 | Audio and where it comes from | NOT TESTED |
-| 15 | Frame rate and heat over time | NOT TESTED |
-| 16 | Interface readable and comfortable | NOT TESTED |
+No Rokid AR Studio has been connected. What each item rests on in the meantime:
 
-A row becomes DEVICE VERIFIED only by a run on the real device, with the device's serial, firmware and
-the APK's version written down.
+| # | Item | On the device | On the PC |
+|---|---|---|---|
+| 1 | The APK installs and starts | NOT TESTED | APK BUILT: 85.9 MB, commit `6f2686ecdb41…`, 2026-11-30 (see `AR_STATUS.md`) |
+| 2 | Real 6DoF head tracking | NOT TESTED | the head is a made-up pose |
+| 3 | Left and right eye shown correctly | NOT TESTED | — |
+| 4 | The battlefield is placed and can be re-placed | NOT TESTED | SIM VERIFIED |
+| 5 | Hand tracking | NOT TESTED | — |
+| 6 | Pinch confirms | NOT TESTED | SIM VERIFIED (pinch as a state and as edges) |
+| 7 | Two hands translate, rotate, scale | NOT TESTED | SIM VERIFIED |
+| 8 | Guards and rifts picked by ray | NOT TESTED | SIM VERIFIED (a pad and a gate by their rules index, after a transform) |
+| 9 | Upgrade chosen | NOT TESTED | AR03 |
+| 10 | A guard taken over | NOT TESTED | AR04 |
+| 11 | Tracking lost and back | NOT TESTED | SIM VERIFIED (a hand, the head; no jump on return) |
+| 12 | Pause, background, resume | NOT TESTED | `XRSessionController` has the states; never ran |
+| 13 | Four waves and the Boss to the end | NOT TESTED | the PC game does; on the device the battle has no interface yet |
+| 14 | Audio and where it comes from | NOT TESTED | — |
+| 15 | Frame rate and heat over time | NOT TESTED | AR05 |
+| 16 | Interface readable and comfortable | NOT TESTED | AR03 |
 
-## 7. Release
+A row becomes DEVICE VERIFIED only by a run on the real device, with the device's serial, its firmware
+and the APK's version written down.
 
-- Store: `https://open.rokid.com/` — AR Studio Store → 空间应用 → Rokid Max Pro (the console's real
-  categories are to be confirmed when an account is used). NOT VERIFIED.
-- Contest: `https://spatialjoy.rokid.com/2026` — the AR game track's material format to be read from the
-  page. NOT VERIFIED. Android games are not submitted through the AIUI platform.
-- Materials to prepare: the APK, a description, the interaction description, a demonstration recording, a
-  privacy note. Publishing, submitting, paid apps and agreements are decided by the user.
+## 7. Android permissions
+
+The SDK's archives bring `CAMERA`, `RECORD_AUDIO`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`,
+`VIBRATE` and `WRITE_SETTINGS` into the merged manifest (read from the probe's APK in AR01). None was
+removed in AR02: which of them the SDK needs to work is not known without a device, and the game itself
+records nothing — no camera picture, no hand image, no room data leaves the device. Deciding what may go
+is a device test (AR06).
+
+## 8. Release
+
+- Store: `https://open.rokid.com/` — AR Studio Store → 空间应用 → Rokid Max Pro (to confirm in the
+  console). NOT VERIFIED.
+- Contest: `https://spatialjoy.rokid.com/2026` — the AR game track's format to be read from the page.
+  NOT VERIFIED. Android games are not submitted through the AIUI platform.
+- Publishing, submitting, paid apps and agreements are decided by the user.

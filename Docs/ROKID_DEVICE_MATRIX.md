@@ -233,3 +233,22 @@ merged manifest's permissions, stereo rendering on the device, thermal limits.
 - What the game does on loss is decided by the game: the simulated source lets go of everything held and
   holds nothing until tracking is back (`SimulatedXRInputProvider.LoseTracking` / `RestoreTracking`,
   covered by tests); the device source does the same when both hands are lost (`RokidXRInputProvider`).
+
+## 10. Findings of AR02 (2026-11-30)
+
+All read in the 3.0.3 source or produced by this project's own runs; none on a device.
+
+| Finding | Status |
+|---|---|
+| The official rig prefab `RKCameraRig` (`Runtime/Resources/Prefabs/BaseSetting/RKCameraRig.prefab`) holds a Camera and an AudioListener and three SDK components; it is loaded from `Resources` as `Prefabs/BaseSetting/RKCameraRig`. | STATIC VERIFIED |
+| The gesture module assembles itself: `GesEventInput.Initialize(Transform parent)` (an instance method of the `MonoSingleton<GesEventInput>`) instantiates `Prefabs/Interactor/RKHand` when no object named `RKHand` is there, calls `GesInput.Initialize()`, and — in the Editor only — adds `GestureMockInEditor`. It does nothing on Android when `FuncDeviceCheck.CheckHandTrackingFunc()` says the device has no hand tracking. | STATIC VERIFIED |
+| The hand's ray: `GesEventInput.GetRayPose(HandType hand = HandType.None)` returns `IRayPose` (`Rokid.UXR.Interaction`), whose `RayPose` is a `Pose`. `HandRayPose` makes it from `GesEventInput.OnRayPoseUpdate(hand, wrist, handCenter, pinchCenterOri, pinchCenter)` relative to `MainCameraCache.mainCamera.transform`: a world pose of the running game, aimed from the pinch. | STATIC VERIFIED; never produced on a device |
+| `HandRayPose` sets its position to zero and logs `Data Error` when the numbers are NaN: a ray can be invalid, so `HandState.RayValid` exists and a reader clears its hit. | STATIC VERIFIED |
+| The space of `GestureBean.position` and `GestureBean.skeletons` is written nowhere as a statement, but the SDK's own ray code settles how it reads them: `GesImplementation` passes the raw `skeletons[WRIST]`, `skeletons[THUMB_MCP]…INDEX_FINGER_MCP` and `GestureBean.position` to `OnRayPoseUpdate` untransformed (`GetSkeletonPose`), and `HandRayPose` subtracts from that wrist a shoulder placed with `mainCamera.transform.TransformPoint` — world positions of the running scene, by the SDK's own use. `RokidSpatialInputSource` takes the joints through a function the boot supplies; the XR build passes none, i.e. keeps them as they come. | STATIC VERIFIED (the SDK's use); NOT TESTED on a device: the thumb and index tips are to be measured against the camera before the two-hand gesture is trusted |
+| `RKTouchInput` sets the screen to portrait when it starts (`UnityPlayerAPI.SetSystemScreenOrientation(ScreenOrientation.Portrait)`); the XR build declares the app portrait too. | STATIC VERIFIED; the device NOT TESTED |
+| `XRHandSubsystem` (XR Hands; the SDK's `RokidHandTrackingAim` reads it and exposes the Input System device `RokidAimHand`) was evaluated and not used: its joints and the SDK's `GestureBean` joints would be two spaces in one hand. | decision, not a measurement |
+| The pinch verdict is the SDK's `GestureType.Pinch` in `GestureBean.gesture_type`; `GestureBean.pinchDistance` has no unit written in the source and is not turned into a strength. | STATIC VERIFIED |
+| Plane detection, environment raycast and session-only anchors exist as subsystems (`RokidPlaneSubsystem`, `RokidRaycastSubsystem`, `RokidAnchorSubsystem`, `RokidSessionSubsystem`) but were not wired into the game in AR02: the battlefield is placed on a plane at a fixed height below the eyes, where the hand's ray meets it. | the subsystems STATIC VERIFIED; placing on a detected plane NOT TESTED |
+| Cross-launch anchor persistence: not implemented, not required this round. | NOT TESTED |
+| In the Editor the official rig's input modules throw on entering play mode (`PointableCanvasModule.OnEnable`): the XR boot of the game (XRSdk) instantiates the rig and the gesture module only in the Android build path; the Editor plays the game through the project's own simulator. | BLOCKED in the Editor, as in AR01 |
+

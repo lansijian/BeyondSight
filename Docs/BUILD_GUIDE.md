@@ -137,10 +137,13 @@ Changing them in the scripts is allowed; nothing else depends on those paths.
   seeds on the rules core alone and writes `Evidence\my_sim\`. `-Mode loghash` compares two copies of the
   rules core by the hash of their event logs; `-Mode config` dumps every value of a number set.
 
-## 10. Android and Rokid glasses: NOT TESTED
+## 10. Android and Rokid glasses: built, never run on a device
 
-No Android build of this project exists. The project settings carry Unity's Android defaults
-(minimum API level 22) and nothing else: no XR package, no Rokid SDK, no hand tracking, no spatial
-anchor, no AR session. The editor of the verification machine has the Android build-support module
-installed, but no Android build was attempted, and whether its SDK, NDK and JDK are set up was not
-checked. `Docs/DEVELOPMENT_STATUS.md` lists what the AR version needs.
+The PC project itself has no Android configuration: its settings carry Unity's Android defaults (minimum
+API level 22), no XR package and no Rokid SDK, and it is to stay that way. The Rokid XR build of the game
+is made elsewhere, on the AR branches (`feature/ar02-spatial` and later): `Tools\xr\prepare_xr_stage.ps1`
+exports a commit into an ASCII-path stage with the Rokid SDK and the adapter package in its manifest, and
+`Tools\xr\build_rokid.ps1` builds and checks the APK there. The steps, the toolchain they need and what
+has been measured are in `Docs/DEVICE_RUNBOOK.md`, section 3.1; the state of the device work is in
+`Docs/AR_STATUS.md`. No Rokid device has been connected: everything on the device is NOT TESTED.
+`Docs/DEVELOPMENT_STATUS.md` lists what the AR version still needs.
