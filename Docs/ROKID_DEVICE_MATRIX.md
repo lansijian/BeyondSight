@@ -251,4 +251,3 @@ All read in the 3.0.3 source or produced by this project's own runs; none on a d
 | Plane detection, environment raycast and session-only anchors exist as subsystems (`RokidPlaneSubsystem`, `RokidRaycastSubsystem`, `RokidAnchorSubsystem`, `RokidSessionSubsystem`) but were not wired into the game in AR02: the battlefield is placed on a plane at a fixed height below the eyes, where the hand's ray meets it. | the subsystems STATIC VERIFIED; placing on a detected plane NOT TESTED |
 | Cross-launch anchor persistence: not implemented, not required this round. | NOT TESTED |
 | In the Editor the official rig's input modules throw on entering play mode (`PointableCanvasModule.OnEnable`): the XR boot of the game (XRSdk) instantiates the rig and the gesture module only in the Android build path; the Editor plays the game through the project's own simulator. | BLOCKED in the Editor, as in AR01 |
-
