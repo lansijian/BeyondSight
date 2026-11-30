@@ -14,6 +14,7 @@
 // (or on nothing, when the rig is missing), the failure is logged as [XR] FAILED with its reason, and a
 // text in front of the camera says it. Never run on a device: STATIC VERIFIED only.
 using System;
+using BeyondSight.Boot;
 using Rokid.UXR.Interaction;
 using UnityEngine;
 

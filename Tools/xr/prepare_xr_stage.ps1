@@ -30,12 +30,15 @@ if ($StageRoot -match '[^\x00-\x7F]') { Fail "the stage root must contain ASCII 
 $short = $sha.Substring(0, 12)
 $stage = Join-Path $StageRoot $short
 $mark = Join-Path $stage '.xr-stage.json'
-if (Test-Path -LiteralPath $stage) {
-  if (-not (Test-Path -LiteralPath $mark)) { "REFUSED: $stage exists and is not a managed stage (no .xr-stage.json): left alone"; exit 2 }
+if (Test-Path -LiteralPath $mark) {
   $old = Get-Content -LiteralPath $mark -Raw | ConvertFrom-Json
   if ($old.commit -ne $sha) { "REFUSED: $stage is the stage of another commit ($($old.commit)): left alone"; exit 2 }
   "stage already made from $sha : $stage"
   exit 0
+}
+if (Test-Path -LiteralPath $stage) {
+  # A folder without the mark is what a run that failed before writing it leaves behind; an empty one is used again.
+  if (@(Get-ChildItem -LiteralPath $stage -Force).Count -gt 0) { "REFUSED: $stage exists and is not a managed stage (no .xr-stage.json): left alone"; exit 2 }
 }
 
 New-Item -ItemType Directory -Force -Path $StageRoot | Out-Null
@@ -44,8 +47,11 @@ $tar = Join-Path $StageRoot ("_export_$short.tar")
 # A plain export: no .git, no Library, no Evidence, no Builds (none of them are tracked).
 & git -C $SourceRepo archive --format=tar "--output=$tar" $sha UnityProject XRSdk Tools Docs AGENTS.md README.md .gitattributes .gitignore
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $tar)) { Fail "git archive failed for $sha" }
-& tar -xf $tar -C $stage
-if ($LASTEXITCODE -ne 0) { Fail "extracting the export into $stage failed" }
+# Both paths are given relative to the stage root: GNU tar reads "E:" in a file name as a remote host and
+# mangles backslashes.
+Push-Location $StageRoot
+try { & tar -xf (Split-Path -Leaf $tar) -C (Split-Path -Leaf $stage); $tarExit = $LASTEXITCODE } finally { Pop-Location }
+if ($tarExit -ne 0) { Fail "extracting the export into $stage failed" }
 
 # ---- the XR manifest: the game's, with the Rokid packages, the registry and the adapter ----
 $manifestPath = Join-Path $stage 'UnityProject\Packages\manifest.json'

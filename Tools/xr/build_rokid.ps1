@@ -22,7 +22,7 @@ if ($Stage -match '[^\x00-\x7F]') { "FAILED: the stage path must contain ASCII c
 . (Join-Path $Stage 'Tools\unity_lock.ps1')
 $proj = Join-Path $Stage 'UnityProject'
 $outDir = Join-Path $Stage "Builds\Android\$Name"
-$apk = Join-Path $outDir 'BeyondSight.apk"
+$apk = Join-Path $outDir 'BeyondSight.apk'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 New-Item -ItemType Directory -Force -Path $BuildTemp | Out-Null
 $env:TEMP = $BuildTemp; $env:TMP = $BuildTemp          # for the Unity processes started below

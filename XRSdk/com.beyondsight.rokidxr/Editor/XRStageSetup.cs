@@ -47,6 +47,8 @@ namespace BeyondSight.XR.Editor
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
+            // The SDK's touch module sets the screen to portrait on start (RKTouchInput); the app is declared the same way.
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.Android.forceInternetPermission = true;   // asked for by Rokid's environment fix
             PlayerSettings.Android.optimizedFramePacing = false;
             EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
