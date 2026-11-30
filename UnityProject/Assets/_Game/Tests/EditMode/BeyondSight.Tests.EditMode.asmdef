@@ -4,6 +4,7 @@
   "references": [
     "BeyondSight.Core",
     "BeyondSight.Runtime",
+    "BeyondSight.Input",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

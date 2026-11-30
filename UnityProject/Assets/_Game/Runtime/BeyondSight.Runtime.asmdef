@@ -3,6 +3,7 @@
   "rootNamespace": "BeyondSight",
   "references": [
     "BeyondSight.Core",
+    "BeyondSight.Input",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime"
   ],

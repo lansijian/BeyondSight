@@ -160,7 +160,7 @@ namespace BeyondSight.Boot
                 }
                 else _resizeSince = -1f;
             }
-            if (Loaded && Input.GetKeyDown(KeyCode.F11)) SetMode(Data.mode == (int)Mode.Window ? Mode.Borderless : Mode.Window);
+            if (Loaded && BattleInput.GetKeyDown(KeyCode.F11)) SetMode(Data.mode == (int)Mode.Window ? Mode.Borderless : Mode.Window);
         }
 
         static void Commit()

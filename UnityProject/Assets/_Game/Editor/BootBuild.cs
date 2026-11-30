@@ -16,6 +16,7 @@ using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace BeyondSight.EditorTools
 {
@@ -57,6 +58,10 @@ namespace BeyondSight.EditorTools
 
         public static void BuildPlayer()
         {
+            // The Android entry (BuildAndroid, below) switches the editor's platform; a Windows Player is made from
+            // the Windows platform. This does nothing when it already is.
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64)
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64);
             string name = ArgValue("-bsBuildName", "PC_Golden");
             string repo = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
             string outDir = Path.Combine(repo, "Builds", "PC", name);
@@ -112,6 +117,63 @@ namespace BeyondSight.EditorTools
             File.WriteAllText(Path.Combine(outDir, "BUILD_INFO.txt"), info);
             File.WriteAllText(Path.Combine(outDir, "build_info.txt"), info);
             Debug.Log($"[BOOTBUILD] ok size={s.totalSize} out={exe} git_sha={sha ?? "unknown"} git_dirty={dirtyCount}");
+        }
+
+        /// <summary>
+        /// Android build (AR01, 2026-11-30): the same empty Boot scene, and the settings Rokid's UXR SDK 3.0.3 asks
+        /// of a project (com.rokid.openxr/Editor/UXREnvFix.cs: Android API 28 or later, ARM64 only; its own fixer
+        /// also sets IL2CPP and OpenGL ES 3). The XR runtime is not in the game yet, so this is the PC battle as an
+        /// Android app, made to prove the build chain; the XR adapter (XRSdk/) and a device launch come with AR02.
+        /// Batch: Unity.exe -batchmode -nographics -quit -projectPath &lt;proj&gt; -logFile &lt;log&gt;
+        ///          -executeMethod BeyondSight.EditorTools.BootBuild.BuildAndroid -bsBuildName &lt;name&gt; [-bsDevBuild 1]
+        /// </summary>
+        public static void BuildAndroid()
+        {
+            string name = ArgValue("-bsBuildName", "Android");
+            string repo = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
+            string outDir = Path.Combine(repo, "Builds", "Android", name);
+
+            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.beyondsight.game");
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel28;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
+            PlayerSettings.Android.forceInternetPermission = true;   // asked for by Rokid's environment fix
+            PlayerSettings.Android.optimizedFramePacing = false;
+            EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+
+            if (!File.Exists(BootScene)) CreateEmptyBootScene();
+            KeepFogVariants(BootScene);
+            VerifyBootScene();
+            MaterialBuilder.EnsureAll();
+            LookSetup.Apply();
+
+            Directory.CreateDirectory(outDir);
+            string apk = Path.Combine(outDir, "BeyondSight.apk");
+            bool development = ArgValue("-bsDevBuild", "0") == "1";
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { BootScene },
+                locationPathName = apk,
+                target = BuildTarget.Android,
+                options = development ? BuildOptions.Development : BuildOptions.None,
+            });
+            var s = report.summary;
+            if (s.result != BuildResult.Succeeded)
+                throw new Exception($"Android build failed: {s.result}, errors={s.totalErrors}");
+            string sha = Git(repo, "rev-parse HEAD");
+            string info = "utc=" + DateTime.UtcNow.ToString("O") + "\nunity=" + Application.unityVersion + "\nscene=" + BootScene +
+                          "\napk=" + apk + "\nsize=" + s.totalSize +
+                          "\npackage=com.beyondsight.game version=" + PlayerSettings.bundleVersion + " (" + PlayerSettings.Android.bundleVersionCode + ")" +
+                          "\nminSdk=" + PlayerSettings.Android.minSdkVersion + " arch=" + PlayerSettings.Android.targetArchitectures +
+                          " backend=" + PlayerSettings.GetScriptingBackend(BuildTargetGroup.Android) + " development=" + (development ? 1 : 0) +
+                          "\ngit_sha=" + (sha ?? "unknown") + "\n";
+            File.WriteAllText(Path.Combine(outDir, "BUILD_INFO.txt"), info);
+            Debug.Log($"[BOOTBUILD] android ok size={s.totalSize} out={apk} git_sha={sha ?? "unknown"}");
         }
 
         // Git is optional here: without it the build still succeeds and only reports git_sha=unknown.

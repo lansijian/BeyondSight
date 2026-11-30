@@ -113,7 +113,7 @@ namespace BeyondSight.Battle
             if (s.frame != Time.frameCount)
             {
                 s.frame = Time.frameCount;
-                float want = can && r.Contains(Input.mousePosition) ? 1f : 0f;
+                float want = can && r.Contains(BattleInput.mousePosition) ? 1f : 0f;
                 // Out from under the mouse it falls in about 0.2 s, under it it rises in about 0.12 s: a hover comes
                 // on sooner than it goes off, which is what a hand resting on a control feels like.
                 float speed = want > s.amount ? 16f : 9f;

@@ -1,6 +1,7 @@
-param([string]$Tag = 'tests', [int]$TimeoutMinutes = 8)
-# EditMode tests under the shared Unity lock. -runTests without -quit keeps the editor open, so we wait for
-# the results file, give Unity a moment to flush, then stop it. Prints pass/fail counts and failures.
+param([string]$Tag = 'tests', [int]$TimeoutMinutes = 8,
+      [ValidateSet('EditMode','PlayMode')][string]$Platform = 'EditMode')   # -Platform PlayMode: the simulation tests (AR01)
+# EditMode or PlayMode tests under the shared Unity lock. -runTests without -quit keeps the editor open, so we wait
+# for the results file, give Unity a moment to flush, then stop it. Prints pass/fail counts and failures.
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'unity_lock.ps1')
 $root = Split-Path -Parent $PSScriptRoot
@@ -11,7 +12,7 @@ Remove-Item -LiteralPath $res -Force -ErrorAction SilentlyContinue
 Enter-UnityLock
 try {
   $p = Start-Process -FilePath 'D:\Unity\Editor\Unity.exe' -PassThru -ArgumentList @(
-    '-batchmode','-nographics','-projectPath',$proj,'-runTests','-testPlatform','EditMode','-testResults',$res,'-logFile',$log)
+    '-batchmode','-nographics','-projectPath',$proj,'-runTests','-testPlatform',$Platform,'-testResults',$res,'-logFile',$log)
   $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
   while (-not $p.HasExited -and -not (Test-Path -LiteralPath $res) -and (Get-Date) -lt $deadline) { Start-Sleep 2 }
   Start-Sleep 3

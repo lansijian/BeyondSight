@@ -87,7 +87,7 @@ namespace BeyondSight.Battle
         void UpdateDrag()
         {
             var g = _state.Config.guards[_dragType];
-            Vector2 mouse = new Vector2(Input.mousePosition.x, Input.mousePosition.y);
+            Vector2 mouse = new Vector2(BattleInput.mousePosition.x, BattleInput.mousePosition.y);
             int slot = PickSlot(mouse, PickPx(84f));
             int verdict = 0;
             if (slot >= 0)
@@ -125,7 +125,7 @@ namespace BeyondSight.Battle
                 float h = 0.5f;
                 int near = PickSlot(mouse, PickPx(320f));
                 if (near >= 0) h = WorldMap.SlotHeight(near);
-                Ray ray = _cam.ScreenPointToRay(Input.mousePosition);
+                Ray ray = _cam.ScreenPointToRay(BattleInput.mousePosition);
                 var plane = new Plane(Vector3.up, new Vector3(0f, h + 0.12f, 0f));
                 if (plane.Raycast(ray, out float dist)) ghost.transform.position = ray.GetPoint(dist);
             }
@@ -201,7 +201,7 @@ namespace BeyondSight.Battle
         int _dragNoButton;
         void DragWatchdog()
         {
-            if (!DragActive || Input.GetMouseButton(0)) { _dragNoButton = 0; return; }
+            if (!DragActive || BattleInput.GetMouseButton(0)) { _dragNoButton = 0; return; }
             if (++_dragNoButton >= 2) CancelDrag();
         }
 

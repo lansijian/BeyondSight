@@ -1,0 +1,21 @@
+{
+  "name": "BeyondSight.RokidXR",
+  "rootNamespace": "BeyondSight.XR",
+  "references": [
+    "BeyondSight.Input",
+    "Rokid.Unity.XR",
+    "Unity.XR.Management"
+  ],
+  "includePlatforms": [
+    "Android",
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

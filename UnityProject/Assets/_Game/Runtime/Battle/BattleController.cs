@@ -951,6 +951,24 @@ namespace BeyondSight.Battle
             Debug.Log("[CAMERA] the battle controller " + (_camRig != null ? "holds the tactical camera: kicks, the hold while a card is dragged or the settings are open, and the hint are on" : "has no tactical camera (none was made for this launch)"));
         }
 
+        /// <summary>
+        /// Gives the battle its camera and its camera rig (AR01, 2026-11-30). BootEntry calls it before the
+        /// battle's first frame, so that the battle is never without a camera it should have had: until Q197 the
+        /// controller looked for the rig in its Start and, the rig being made after it, held none for three days.
+        /// A null camera is a launch that has none for it to draw through (a device build before the XR rig).
+        /// </summary>
+        public void Bind(Camera cam, TacticalCamera rig)
+        {
+            _cam = cam;
+            _camRig = rig;
+        }
+
+        /// <summary>True when the battle has a camera to draw through (one was bound to it, or one was found).</summary>
+        public bool HasCamera => _cam != null;
+
+        /// <summary>The rules of this battle, for tests and diagnostics. Read only.</summary>
+        public BeyondSight.Core.Rules.GameState State => _state;
+
         // ---------------- per frame ----------------
 
         void Update()
@@ -958,6 +976,8 @@ namespace BeyondSight.Battle
             if (_state == null) return;
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
+            // The actions of this frame (AR01, 2026-11-30): read once here from the source in use, keyboard or device.
+            var actions = BattleInteractionService.Capture();
             // The beds (2026-11-29, BattleSound): the music follows the phase of the run; the core's hum swells while the
             // core charges and when it is hurt. Read from the rules every frame, cheap when nothing has changed.
             if (_sound != null)
@@ -971,8 +991,8 @@ namespace BeyondSight.Battle
             long a0 = Now(), a1 = 0, a2 = 0, a3 = 0, a4 = 0, a5 = 0, a6 = 0, a7 = 0;
             int logs0 = _logLines;
             // The settings panel holds the battle still like a pause does (2026-11-29).
-            if (Input.GetKeyDown(KeyCode.P) && _state.Result == RunResult.Running && !_upgrade.IsOpen && !_settings.IsOpen) _paused = !_paused;
-            if (Input.GetKeyDown(KeyCode.M) && _sound != null)
+            if (actions.Pause && _state.Result == RunResult.Running && !_upgrade.IsOpen && !_settings.IsOpen) _paused = !_paused;
+            if (actions.Mute && _sound != null)
             {
                 _sound.ToggleMute();
                 Toast(_sound.Muted ? "已静音（再按 M 恢复声音）" : "声音已打开");
@@ -981,7 +1001,7 @@ namespace BeyondSight.Battle
             if (_sound != null) _sound.Paused = still;
             if (_settings.IsOpen) _settings.HandleKeys();   // modal: Esc belongs to the panel
             else if (_upgrade.IsOpen) _upgrade.HandleKeys();   // modal: Enter, digits and Space belong to the panel
-            else HandleKeys();
+            else HandleKeys(in actions);
             DragWatchdog();                // a drag whose release the interface never reported (BattleController.Drag.cs)
             a1 = Now();
 
@@ -1068,20 +1088,21 @@ namespace BeyondSight.Battle
             }
         }
 
-        void HandleKeys()
+        // The keys act through the actions of the frame (BattleInteractionService): the keyboard is one way to
+        // give them, a device source is another. The order and the conditions are those the method always had.
+        void HandleKeys(in BattleActionFrame actions)
         {
             if (_state.Result != RunResult.Running) return;
-            if (Input.GetKeyDown(KeyCode.Alpha1)) Send(CommandType.SelectGuardType, 0);
-            if (Input.GetKeyDown(KeyCode.Alpha2)) Send(CommandType.SelectGuardType, 1);
-            if (Input.GetKeyDown(KeyCode.Alpha3)) Send(CommandType.SelectGuardType, 2);
+            if (actions.SelectGuard0) Send(CommandType.SelectGuardType, 0);
+            if (actions.SelectGuard1) Send(CommandType.SelectGuardType, 1);
+            if (actions.SelectGuard2) Send(CommandType.SelectGuardType, 2);
             // A guard being dragged is let go first; Esc lets go of the rest only when nothing is being dragged.
-            if (DragActive && Input.GetKeyDown(KeyCode.Escape)) { CancelDrag(); return; }
+            if (DragActive && actions.Cancel) { CancelDrag(); return; }
             if (_paused) return;
-            if (Input.GetKeyDown(KeyCode.Escape)) Send(CommandType.CancelSelection);
-            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
-                if (_state.PendingSlot >= 0) Send(CommandType.ConfirmPlacement);
-            if (Input.GetKeyDown(KeyCode.Space) && _state.Phase == RunPhase.Prep) Send(CommandType.BeginWave);
-            if (Input.GetKeyDown(KeyCode.R) && _state.Phase == RunPhase.Wave) TryActivateRift();
+            if (actions.Cancel) Send(CommandType.CancelSelection);
+            if (actions.Confirm && _state.PendingSlot >= 0) Send(CommandType.ConfirmPlacement);
+            if (actions.BeginWave && _state.Phase == RunPhase.Prep) Send(CommandType.BeginWave);
+            if (actions.ActivateRift && _state.Phase == RunPhase.Wave) TryActivateRift();
         }
 
         void TryActivateRift()
@@ -2529,7 +2550,7 @@ namespace BeyondSight.Battle
                 }
                 else
                 {
-                    slot = PickSlot(new Vector2(Input.mousePosition.x, Input.mousePosition.y), PickPx(70f));
+                    slot = PickSlot(new Vector2(BattleInput.mousePosition.x, BattleInput.mousePosition.y), PickPx(70f));
                     if (_hoverSlot >= 0 && _hoverSlot < Battlefield.Slots.Length) slot = _hoverSlot;   // -bsHoverSlot: held for a capture
                     // (2026-11-30) The pad a guard was just dropped on is left alone while the pointer stays on it: the card
                     // is still the chosen one, and what its hover would say is "这个塔位已有守卫" the moment the tower

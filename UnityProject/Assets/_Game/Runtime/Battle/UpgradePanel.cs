@@ -281,9 +281,9 @@ namespace BeyondSight.Battle
         {
             if (!IsOpen) return;
             for (int i = 0; i < Digits.Length && i < _offers.Count; i++)
-                if (Input.GetKeyDown(Digits[i])) _selected = i;
-            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) Confirm();
-            if (Input.GetKeyDown(KeyCode.Escape)) Skip();
+                if (BattleInput.GetKeyDown(Digits[i])) _selected = i;
+            if (BattleInput.GetKeyDown(KeyCode.Return) || BattleInput.GetKeyDown(KeyCode.KeypadEnter)) Confirm();
+            if (BattleInput.GetKeyDown(KeyCode.Escape)) Skip();
         }
 
         // The scripted player takes the middle card, the one REF05 highlights.

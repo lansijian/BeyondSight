@@ -13,6 +13,18 @@ namespace BeyondSight.Boot
         static void Start()
         {
             if (Object.FindObjectOfType<ShotRunner>() != null) return; // probe scene already carries one
+            StartGame();
+        }
+
+        /// <summary>
+        /// Makes the game: the host object that owns the camera and, with it, the battle (AR01, 2026-11-30).
+        /// The Player calls it from Start, once, after the first scene. A test calls it in play mode after
+        /// ending the game that entering play mode made, with the launch mode it wants set from inside play
+        /// mode. Never two games at once.
+        /// </summary>
+        public static void StartGame()
+        {
+            if (Object.FindObjectOfType<Host>() != null) return;
             var go = new GameObject("BeyondSight.Host");
             Object.DontDestroyOnLoad(go);
             go.AddComponent<Host>();
@@ -418,7 +430,18 @@ namespace BeyondSight.Boot
             // -bsRigDemo keeps those towers too and runs the enemy visual demo on one of them (not a battle).
             bool demo = ShotRunner.Has("-bsRigDemo");
             bool battle = !demo && (!ShotRunner.Requested || ShotRunner.Has("-bsBattle"));
-            if (battle) gameObject.AddComponent<BeyondSight.Battle.BattleController>();
+            // How this launch is played (2026-11-30, AR01): Desktop, XRSimulation or RokidDevice. It is decided
+            // before the battle and the camera rig are made, because it says which camera exists. A device launch
+            // has no PC camera: the battle then has nothing to draw through and stands still until the XR rig is
+            // there (AR02). The simulation launch reads the simulated XR source instead of the mouse and keyboard.
+            AppLaunchMode launch = LaunchConfiguration.Resolve();
+            _cameraMode = CameraModeController.Create(_cam, launch);
+            if (launch == AppLaunchMode.XRSimulation) gameObject.AddComponent<SimulatedInputDriver>();
+            if (battle)
+            {
+                var controller = gameObject.AddComponent<BeyondSight.Battle.BattleController>();
+                if (_cameraMode.Camera != null) controller.Bind(_cameraMode.Camera, null);   // its rig is bound below, once it exists
+            }
             else PlaceTowers();
             Pose("overview");
             // The tactical camera the player holds (2026-11-29, TacticalCamera): the wheel, the middle and the right
@@ -430,8 +453,11 @@ namespace BeyondSight.Boot
             // own, so the close-up poses of the fx gates do not apply to such a run.
             string rigArg = ShotRunner.Arg("-bsCamRig");
             bool liveRig = ShotRunner.Requested && rigArg == "live";
-            _camRig = BeyondSight.Battle.TacticalCamera.Create(_cam, ShotRunner.Requested && !liveRig,
+            _camRig = launch == AppLaunchMode.RokidDevice ? null : BeyondSight.Battle.TacticalCamera.Create(_cam, ShotRunner.Requested && !liveRig,
                 rigArg == "0" || liveRig ? null : rigArg, rigArg == "0");
+            // The battle is given its rig here: after the rig was made and before the battle's first frame (it
+            // used to look for the rig in its own Start).
+            if (battle && _cameraMode.Camera != null) GetComponent<BeyondSight.Battle.BattleController>().Bind(_cameraMode.Camera, _camRig);
             if (demo) gameObject.AddComponent<BeyondSight.Battle.RigDemo>();
 
             if (ShotRunner.Requested)
@@ -446,6 +472,7 @@ namespace BeyondSight.Boot
         }
 
         BeyondSight.Battle.TacticalCamera _camRig;
+        CameraModeController _cameraMode;   // which camera exists in this launch (AR01)
 
         // The display is watched every frame (2026-11-29): Alt+Enter is the Player's own switch, and a window can be
         // resized by hand; what either changes is kept. F11 is the game's own switch.

@@ -1,0 +1,17 @@
+{
+  "name": "com.beyondsight.rokidxr",
+  "version": "0.1.0",
+  "displayName": "BeyondSight Rokid XR Adapter",
+  "description": "The Rokid UXR SDK 3.0.3 as a battle input source and as the owner of the XR session of a device build of BeyondSight. Not part of the PC game: add it to a project only for an Android XR build.",
+  "unity": "2022.3",
+  "unityRelease": "0",
+  "dependencies": {
+    "com.rokid.xr.unity": "3.0.3",
+    "com.unity.modules.androidjni": "1.0.0",
+    "com.unity.modules.unitywebrequesttexture": "1.0.0",
+    "com.unity.inputsystem": "1.8.1"
+  },
+  "author": {
+    "name": "BeyondSight"
+  }
+}

@@ -173,12 +173,12 @@ namespace BeyondSight.Battle
         {
             // The mouse's y grows upwards (Input.mousePosition).
             bool blocked = Blocked != null && Blocked();
-            var mouse = (Vector2)Input.mousePosition;
+            var mouse = (Vector2)BattleInput.mousePosition;
             float s = HudSkin.S;
 
             // ---- the middle button: move the focus along the ground
-            if (!blocked && Input.GetMouseButtonDown(2)) { _panning = true; _lastMouse = mouse; }
-            if (!Input.GetMouseButton(2)) _panning = false;
+            if (!blocked && BattleInput.GetMouseButtonDown(2)) { _panning = true; _lastMouse = mouse; }
+            if (!BattleInput.GetMouseButton(2)) _panning = false;
             if (_panning)
             {
                 var delta = mouse - _lastMouse;
@@ -193,8 +193,8 @@ namespace BeyondSight.Battle
             }
 
             // ---- the right button: a drag turns, a click does not
-            if (!blocked && Input.GetMouseButtonDown(1)) { _rightDown = true; _orbiting = false; _rightStart = mouse; _lastMouse = mouse; }
-            if (_rightDown && Input.GetMouseButton(1))
+            if (!blocked && BattleInput.GetMouseButtonDown(1)) { _rightDown = true; _orbiting = false; _rightStart = mouse; _lastMouse = mouse; }
+            if (_rightDown && BattleInput.GetMouseButton(1))
             {
                 if (!_orbiting && Vector2.Distance(mouse, _rightStart) > ClickPx * s) { _orbiting = true; _lastMouse = mouse; }
                 if (_orbiting)
@@ -216,7 +216,7 @@ namespace BeyondSight.Battle
             }
 
             // ---- the wheel: nearer and further, towards the point under the cursor
-            float wheel = Input.mouseScrollDelta.y;
+            float wheel = BattleInput.mouseScrollDelta.y;
             if (!blocked && Mathf.Abs(wheel) > 0f)
             {
                 float ratio = Mathf.Clamp(Mathf.Pow(0.5f, wheel * 3.2f), 0.5f, 2f);   // one notch of 0.1: about 20 per cent
@@ -232,17 +232,17 @@ namespace BeyondSight.Battle
             float pan = 0f, turn = 0f;
             if (keys)
             {
-                if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) pan += 1f;
-                if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) pan -= 1f;
-                if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) _focusTarget = ClampFocus(_focusTarget - Right() * (0.26f * _distance * dt));
-                if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) _focusTarget = ClampFocus(_focusTarget + Right() * (0.26f * _distance * dt));
+                if (BattleInput.GetKey(KeyCode.W) || BattleInput.GetKey(KeyCode.UpArrow)) pan += 1f;
+                if (BattleInput.GetKey(KeyCode.S) || BattleInput.GetKey(KeyCode.DownArrow)) pan -= 1f;
+                if (BattleInput.GetKey(KeyCode.A) || BattleInput.GetKey(KeyCode.LeftArrow)) _focusTarget = ClampFocus(_focusTarget - Right() * (0.26f * _distance * dt));
+                if (BattleInput.GetKey(KeyCode.D) || BattleInput.GetKey(KeyCode.RightArrow)) _focusTarget = ClampFocus(_focusTarget + Right() * (0.26f * _distance * dt));
                 if (pan != 0f) _focusTarget = ClampFocus(_focusTarget + Forward() * (pan * 0.26f * _distance * dt));
-                if (Input.GetKey(KeyCode.Q)) turn -= 1f;
-                if (Input.GetKey(KeyCode.E)) turn += 1f;
+                if (BattleInput.GetKey(KeyCode.Q)) turn -= 1f;
+                if (BattleInput.GetKey(KeyCode.E)) turn += 1f;
                 _yawTarget = Mathf.Clamp(_yawTarget + turn * 55f * dt, -YawRange, YawRange);
-                if (Input.GetKeyDown(KeyCode.KeypadPlus) || Input.GetKeyDown(KeyCode.Equals)) _distanceTarget = Mathf.Max(HomeDistance * MinDistance, _distanceTarget * 0.85f);
-                if (Input.GetKeyDown(KeyCode.KeypadMinus) || Input.GetKeyDown(KeyCode.Minus)) _distanceTarget = Mathf.Min(HomeDistance * MaxDistance, _distanceTarget / 0.85f);
-                if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Home)) Reset();
+                if (BattleInput.GetKeyDown(KeyCode.KeypadPlus) || BattleInput.GetKeyDown(KeyCode.Equals)) _distanceTarget = Mathf.Max(HomeDistance * MinDistance, _distanceTarget * 0.85f);
+                if (BattleInput.GetKeyDown(KeyCode.KeypadMinus) || BattleInput.GetKeyDown(KeyCode.Minus)) _distanceTarget = Mathf.Min(HomeDistance * MaxDistance, _distanceTarget / 0.85f);
+                if (BattleInput.GetKeyDown(KeyCode.F) || BattleInput.GetKeyDown(KeyCode.Home)) Reset();
             }
         }
 

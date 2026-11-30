@@ -1,0 +1,90 @@
+name: hygiene
+
+# Lightweight checks that need no Unity license: what is tracked, what must exist, secrets, whitespace.
+# The Unity checks (EditMode, PlayMode, builds) are local: Docs/BUILD_GUIDE.md and AGENTS.md.
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+
+permissions: read-all
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Repository hygiene
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+
+          echo "::group::tracked files that must never be tracked"
+          bad=$(git ls-files | grep -Ei '(^|/)(Evidence|Builds|Library|Temp|Logs|UserSettings|obj)/|__pycache__/|\.pyc$|\.blend[12]$|\.apk$|\.aab$|\.mp4$|\.mov$|\.keystore$|\.jks$|\.pfx$|\.pem$|(^|/)\.env(\..*)?$|\.table_stamp$|(^|/)\.vs/|\.csproj$|\.sln$' || true)
+          if [ -n "$bad" ]; then echo "$bad"; echo "::error::generated, evidence or private files are tracked (AGENTS.md section 2)"; fail=1; fi
+          echo "::endgroup::"
+
+          echo "::group::no SDK binaries in the repository"
+          sdk=$(git ls-files | grep -Ei '\.(aar|so|jar|tgz|unitypackage)$' || true)
+          if [ -n "$sdk" ]; then echo "$sdk"; echo "::error::SDK binaries must not be stored here (AGENTS.md section 2)"; fail=1; fi
+          echo "::endgroup::"
+
+          echo "::group::files that must exist"
+          for f in AGENTS.md README.md .gitignore .gitattributes \
+                    UnityProject/Packages/manifest.json UnityProject/Packages/packages-lock.json \
+                    UnityProject/ProjectSettings/ProjectVersion.txt UnityProject/Assets/_Game/Scenes/Boot.unity \
+                    Docs/AR_ROADMAP.md Docs/AR_STATUS.md Docs/ROKID_DEVICE_MATRIX.md Docs/DEVICE_RUNBOOK.md \
+                    Docs/BUILD_GUIDE.md Docs/ARCHITECTURE.md; do
+            if [ ! -f "$f" ]; then echo "::error file=$f::missing"; fail=1; fi
+          done
+          echo "::endgroup::"
+
+          echo "::group::every asset has a meta file"
+          missing=0
+          while IFS= read -r -d '' e; do
+            [ -e "$e.meta" ] || { echo "no meta: $e"; missing=1; }
+          done < <(git ls-files -z 'UnityProject/Assets/**' | grep -zvE '\.meta$|/\.[^/]+$' || true)
+          [ "$missing" -eq 0 ] || { echo "::error::assets without a .meta file"; fail=1; }
+          echo "::endgroup::"
+
+          echo "::group::AGENTS.md is under 150 lines"
+          lines=$(wc -l < AGENTS.md)
+          if [ "$lines" -gt 150 ]; then echo "::error::AGENTS.md has $lines lines"; fail=1; fi
+          echo "$lines lines"
+          echo "::endgroup::"
+
+          echo "::group::the PC game's manifest has no XR package (AGENTS.md section 3)"
+          if grep -Eq 'com\.rokid|com\.unity\.xr\.' UnityProject/Packages/manifest.json; then
+            echo "::error::an XR package is in the game's manifest; this is an accepted AR02 decision, not a side effect"; fail=1
+          fi
+          echo "::endgroup::"
+
+          echo "::group::secrets"
+          base="${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}"
+          if git cat-file -e "$base^{commit}" 2>/dev/null; then
+            range="$base..HEAD"
+          else
+            range="HEAD"
+          fi
+          found=0
+          while IFS= read -r hit; do
+            echo "::error file=${hit%%:*},line=${hit#*:}::a credential-like string"; found=1
+          done < <(git grep -nI -o -E 'gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----' -- . | cut -d: -f1,2 || true)
+          [ "$found" -eq 0 ] || fail=1
+          echo "no credential-like strings"
+          echo "::endgroup::"
+
+          echo "::group::whitespace of the changes (Unity's YAML files are left out: Unity itself writes a space after empty keys)"
+          if git cat-file -e "$base^{commit}" 2>/dev/null && [ "$base" != "0000000000000000000000000000000000000000" ] && [ "$base" != "$(git rev-parse HEAD)" ]; then
+            git diff --check "$base" HEAD -- . ':(exclude)**/*.meta' ':(exclude)**/*.unity' ':(exclude)**/*.asset' ':(exclude)**/*.mat' ':(exclude)**/*.prefab' && echo "clean" || fail=1
+          else
+            echo "no comparable base; skipped"
+          fi
+          echo "::endgroup::"
+
+          exit $fail
