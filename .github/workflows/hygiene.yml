@@ -79,9 +79,9 @@ jobs:
           echo "no credential-like strings"
           echo "::endgroup::"
 
-          echo "::group::whitespace of the changes (Unity's YAML files are left out: Unity itself writes a space after empty keys)"
+          echo "::group::whitespace of the changes (Unity's YAML files and TextMeshPro's imported package files are left out: neither is written here)"
           if git cat-file -e "$base^{commit}" 2>/dev/null && [ "$base" != "0000000000000000000000000000000000000000" ] && [ "$base" != "$(git rev-parse HEAD)" ]; then
-            git diff --check "$base" HEAD -- . ':(exclude)**/*.meta' ':(exclude)**/*.unity' ':(exclude)**/*.asset' ':(exclude)**/*.mat' ':(exclude)**/*.prefab' && echo "clean" || fail=1
+            git diff --check "$base" HEAD -- . ':(exclude)**/*.meta' ':(exclude)**/*.unity' ':(exclude)**/*.asset' ':(exclude)**/*.mat' ':(exclude)**/*.prefab' ':(exclude)UnityProject/Assets/TextMesh Pro/**' && echo "clean" || fail=1
           else
             echo "no comparable base; skipped"
           fi
