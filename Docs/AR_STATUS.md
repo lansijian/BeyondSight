@@ -28,7 +28,7 @@
 | Rokid adapter `XRSdk/com.beyondsight.rokidxr` | STATIC VERIFIED: compiled against the real SDK in the probe; never ran |
 | Android build entry `BootBuild.BuildAndroid`, `Tools\android_build.ps1` | STATIC VERIFIED; the game's own APK: NOT TESTED |
 | PC regression: EditMode 123 of 123 (the 111 of the baseline unchanged, 12 new), PlayMode 1 of 1, PC Player built (0 errors, the three warnings of the baseline), scripted standard battle `loghash=aa7b506143cf`, its result line identical to the baseline's | EDITOR VERIFIED (tests) and a Player run |
-| Repository hygiene workflow | its commands ran clean on this branch's files; on GitHub: NOT TESTED |
+| Repository hygiene workflow (`.github/workflows/hygiene.yml`) | ran on GitHub at the push of the branch: **success** (run 46415876170); no Unity license involved |
 | Anything on Rokid AR Studio | NOT TESTED: no device has been connected |
 
 ## Blockers
