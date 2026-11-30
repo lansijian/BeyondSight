@@ -305,7 +305,10 @@ namespace BeyondSight.Boot
             // B, light from the front left, the stronger sun against a cooler and lower ambient, ACES tone mapping.
             // Any single -bs* argument still overrides its one value on top of either.
             _classic = ShotRunner.Arg("-bsLook") == "classic";
-            _cam = new GameObject("Camera").AddComponent<Camera>();
+            // A launch that brings its own camera (the XR rig of a device build, the simulator's head: AR02) hands it
+            // over through LaunchContext: the game is seen through it and makes no camera of its own.
+            AppLaunchMode launch = LaunchConfiguration.Resolve();
+            _cam = LaunchContext.HasRig ? LaunchContext.Camera : new GameObject("Camera").AddComponent<Camera>();
             // Post-processing is a per-camera switch in URP: tone mapping and the grade (ApplyLook) need it on.
             var camData = _cam.GetComponent<UniversalAdditionalCameraData>();
             if (camData == null) camData = _cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
@@ -399,6 +402,7 @@ namespace BeyondSight.Boot
                 (CloudLook.Text != null ? " clouds[" + CloudLook.Text + "]" : " clouds[none]");
 
             ApplyLook();
+            if (launch == AppLaunchMode.RokidDevice) SetArBackground();
             _renderSwitches = ApplyRenderSwitches();
             string aoArg = ShotRunner.Arg("-bsAO") ?? (_classic ? null : "1.0,0.5");
             if (aoArg == "0") _aoOn = SwitchOffAmbientOcclusion().EndsWith("switched off=0");
@@ -434,16 +438,17 @@ namespace BeyondSight.Boot
             // before the battle and the camera rig are made, because it says which camera exists. A device launch
             // has no PC camera: the battle then has nothing to draw through and stands still until the XR rig is
             // there (AR02). The simulation launch reads the simulated XR source instead of the mouse and keyboard.
-            AppLaunchMode launch = LaunchConfiguration.Resolve();
             _cameraMode = CameraModeController.Create(_cam, launch);
-            if (launch == AppLaunchMode.XRSimulation) gameObject.AddComponent<SimulatedInputDriver>();
+            if (launch == AppLaunchMode.XRSimulation && !LaunchContext.HasSpatialInput) gameObject.AddComponent<SimulatedInputDriver>();
+            // The spatial game (AR02): the battlefield placed in the room and moved with two hands.
+            if (LaunchContext.HasSpatialInput) gameObject.AddComponent<BeyondSight.Spatial.SpatialBattlefieldView>();
             if (battle)
             {
                 var controller = gameObject.AddComponent<BeyondSight.Battle.BattleController>();
                 if (_cameraMode.Camera != null) controller.Bind(_cameraMode.Camera, null);   // its rig is bound below, once it exists
             }
             else PlaceTowers();
-            Pose("overview");
+            if (!LaunchContext.HasRig) Pose("overview");   // a launch with its own camera looks where the head looks
             // The tactical camera the player holds (2026-11-29, TacticalCamera): the wheel, the middle and the right
             // button and the keys move it inside bounds, and F brings it back here. Its home is this pose. An evidence
             // launch has no rig unless -bsCamRig gives it one for the launch - a rig held at that state, never knocked.
@@ -453,7 +458,7 @@ namespace BeyondSight.Boot
             // own, so the close-up poses of the fx gates do not apply to such a run.
             string rigArg = ShotRunner.Arg("-bsCamRig");
             bool liveRig = ShotRunner.Requested && rigArg == "live";
-            _camRig = launch == AppLaunchMode.RokidDevice ? null : BeyondSight.Battle.TacticalCamera.Create(_cam, ShotRunner.Requested && !liveRig,
+            _camRig = launch == AppLaunchMode.RokidDevice || LaunchContext.HasRig ? null : BeyondSight.Battle.TacticalCamera.Create(_cam, ShotRunner.Requested && !liveRig,
                 rigArg == "0" || liveRig ? null : rigArg, rigArg == "0");
             // The battle is given its rig here: after the rig was made and before the battle's first frame (it
             // used to look for the rig in its own Start).
@@ -464,7 +469,7 @@ namespace BeyondSight.Boot
             {
                 // The rig demo and a forced camera rig own the camera (one pose per shot name / the rig's state); a
                 // fixed pose would override it.
-                if (!demo && _camRig == null) ShotRunner.ApplyShotPose = Pose;
+                if (!demo && _camRig == null && !LaunchContext.HasRig) ShotRunner.ApplyShotPose = Pose;
                 gameObject.AddComponent<ShotRunner>();
                 // -bsPerf 1: frame-time measurement inside this Player (perf_summary.txt next to the screenshots).
                 if (ShotRunner.Arg("-bsPerf") == "1") gameObject.AddComponent<PerfProbe>();
@@ -538,6 +543,20 @@ namespace BeyondSight.Boot
         // Atmosphere and grade (2026-11-25). Until then the renderer had no tone mapping and no fog: highlights
         // clipped flat and the far rock walls sat as dark as the near stone. The arguments let a capture iterate
         // the values without a rebuild; the defaults are the ones kept from those captures.
+        /// <summary>
+        /// In AR the room is the background (AR02): no sky and no cloud sea, no far mountains, no fog of the PC
+        /// sky; the camera clears to transparent for the device's see-through; the floating battlefield stays.
+        /// </summary>
+        void SetArBackground()
+        {
+            RenderSettings.skybox = null;
+            RenderSettings.fog = false;
+            _cam.clearFlags = CameraClearFlags.SolidColor;
+            _cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            WorldBuilder.SetArBackground();
+            Debug.Log("[HOST] AR background: skybox off, fog off, camera clears to transparent, far mountains and cloud sea hidden");
+        }
+
         void ApplyLook()
         {
             // Tone mapping and grade: a little exposure headroom, warm highlights over cool shade. Neutral keeps

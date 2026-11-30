@@ -98,10 +98,10 @@ namespace BeyondSight.Tests
 
             _sim.ClickButton(0);
             Assert.That(BattleInput.GetMouseButtonDown(0), Is.True, "pressed in the frame it is read in");
-            Assert.That(BattleInput.GetMouseButton(0), Is.False, "a click is not a hold: it is over with the frame it was read in");
+            Assert.That(BattleInput.GetMouseButtonUp(0), Is.True, "and released in the same frame: a click is a pulse, never held (AR02)");
+            Assert.That(BattleInput.GetMouseButton(0), Is.False, "a click is not a hold");
             _sim.NextFrame();
-            Assert.That(BattleInput.GetMouseButtonDown(0), Is.False, "pressed for one frame only");
-            Assert.That(BattleInput.GetMouseButtonUp(0), Is.True, "and reported as released in the next");
+            Assert.That(BattleInput.GetMouseButtonDown(0) || BattleInput.GetMouseButtonUp(0), Is.False, "reported once, for one frame");
 
             _sim.ButtonDown(0);
             Assert.That(BattleInput.GetMouseButton(0), Is.True, "a pinch that is kept is held");

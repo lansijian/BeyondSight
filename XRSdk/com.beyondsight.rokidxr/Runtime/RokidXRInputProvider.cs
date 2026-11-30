@@ -1,15 +1,16 @@
-// The Rokid UXR SDK as a battle input source (AR01, 2026-11-30).
+// The Rokid UXR SDK as a battle input source: the PC interaction's compatibility layer (AR01, AR02).
 //
-// Written against the package's own source, com.rokid.xr.unity@3.0.3 (Runtime/Scripts/Input/EventInput/
-// GesEventInput/GesEventInput.cs and Runtime/Scripts/Input/Gesture/GestureBean.cs), and compiled there. It has
-// never run on a device: everything below is STATIC VERIFIED only.
+// This is NOT the AR input architecture. The spatial game reads RokidSpatialInputSource (each hand on its
+// own, ISpatialInputSource). This bridge exists for what still expects a pointer and a button, and it
+// bridges one hand at a time: the active hand — the right hand while it is tracked, else the left. Its
+// ray gives the pointer through a ray-to-screen function the caller supplies; a click or a pinch of that
+// hand is the primary button. The other hand writes nothing here.
 //
-// What it does: it listens to what the SDK says about the hands and writes the same state any source has
-// (a pinch is the primary button, a hand's ray gives the pointer's place), and the game reads it as it reads
-// the mouse. It never sends a GameCommand: that stays with the battle adapter.
+// Frame rules as everywhere in the input layer (FrameEdgeInput): the edges of a frame are a snapshot made
+// once, an event that arrives after the snapshot waits for the next frame, and the hand that is lost lets
+// go of what it held without clicking.
 //
-// What it needs from the scene: the SDK's gesture module has to be running ([RKInput] or the gesture input
-// module of the Rokid rig, see the SDK's uxr012-RKHandRay sample); without it none of the events below fire.
+// Written against com.rokid.xr.unity@3.0.3's source; never run on a device.
 using System;
 using Rokid.UXR.Interaction;
 using UnityEngine;
@@ -20,30 +21,30 @@ namespace BeyondSight.XR
     {
         readonly FrameEdgeInput _frame = new FrameEdgeInput();
 
-        /// <summary>
-        /// A hand's ray, in world space, to the point of the screen the game is drawn on (null: the ray misses it).
-        /// AR03 decides where that screen is in the player's view; until then nobody calls this with a real plane.
-        /// </summary>
+        /// <summary>A hand's ray, in world space, to the point of the screen the game is drawn on (null: the ray misses it).</summary>
         readonly Func<Ray, Vector2?> _rayToScreen;
 
         public string Name => "RokidXR";
         public bool IsSimulated => false;
 
-        /// <summary>Which hands the SDK reports as tracked now (HandType.LeftHand | HandType.RightHand).</summary>
-        public HandType TrackedHands { get; private set; }
-
+        public bool LeftTracked { get; private set; }
+        public bool RightTracked { get; private set; }
         public int Clicks { get; private set; }
         public int LostCount { get; private set; }
+
+        /// <summary>The hand the pointer and the button belong to at this moment.</summary>
+        public Handedness ActiveHand =>
+            RightTracked ? Handedness.Right : LeftTracked ? Handedness.Left : Handedness.None;
 
         public RokidXRInputProvider(Func<Ray, Vector2?> rayToScreen)
         {
             _rayToScreen = rayToScreen;
-            GesEventInput.OnProcessGesData += OnHand;          // Action<HandType, GestureBean>: every frame of a tracked hand
-            GesEventInput.OnGesClick += OnClick;                // Action<HandType>: a click of a hand
-            GesEventInput.OnHandPress += OnPress;               // Action<HandType>: the hand's press began
-            GesEventInput.OnHandRelease += OnRelease;           // Action<HandType>: the hand's press ended
-            GesEventInput.OnTrackedSuccess += OnTracked;        // Action<HandType>
-            GesEventInput.OnTrackedFailed += OnLost;            // Action<HandType>
+            GesEventInput.OnProcessGesData += OnHand;
+            GesEventInput.OnGesClick += OnClick;
+            GesEventInput.OnHandPress += OnPress;
+            GesEventInput.OnHandRelease += OnRelease;
+            GesEventInput.OnTrackedSuccess += OnTracked;
+            GesEventInput.OnTrackedFailed += OnLost;
         }
 
         public void Dispose()
@@ -56,38 +57,60 @@ namespace BeyondSight.XR
             GesEventInput.OnTrackedFailed -= OnLost;
         }
 
+        static Handedness Of(HandType hand)
+        {
+            if (hand == HandType.LeftHand) return Handedness.Left;
+            if (hand == HandType.RightHand) return Handedness.Right;
+            return Handedness.None;
+        }
+
+        void OnTracked(HandType hand)
+        {
+            if (hand == HandType.LeftHand) LeftTracked = true;
+            if (hand == HandType.RightHand) RightTracked = true;
+        }
+
+        void OnLost(HandType hand)
+        {
+            bool wasLeft = hand == HandType.LeftHand, wasRight = hand == HandType.RightHand;
+            if (!wasLeft && !wasRight) return;
+            LostCount++;
+            if (wasLeft) LeftTracked = false;
+            if (wasRight) RightTracked = false;
+            // The hand that carried the pointer let go of what it held; it does not click on its way out.
+            _frame.ReleaseAll();
+        }
+
         void OnHand(HandType hand, GestureBean bean)
         {
-            if (bean == null) return;
-            TrackedHands |= hand;
-            // The SDK gives the hand's root as a position and a rotation; the ray is taken forward from it. Which
-            // space the position is in is written nowhere in 3.0.3: to be measured on a device before it is relied on.
-            Vector2? screen = _rayToScreen(new Ray(bean.position, bean.rotation * Vector3.forward));
+            Handedness h = Of(hand);
+            if (h == Handedness.None || bean == null) return;
+            if (h == Handedness.Left) LeftTracked = true; else RightTracked = true;
+            if (h != ActiveHand || _rayToScreen == null) return;
+            // The SDK's ray: a world pose made relative to the main camera (HandRayPose). No ray, no pointer move.
+            IRayPose ray = null;
+            try { ray = GesEventInput.Instance == null ? null : GesEventInput.Instance.GetRayPose(hand); } catch (Exception) { ray = null; }
+            if (ray == null) return;
+            Pose pose = ray.RayPose;
+            Vector2? screen = _rayToScreen(new Ray(pose.position, pose.rotation * Vector3.forward));
             if (screen.HasValue) _frame.SetPointer(screen.Value);
         }
 
         void OnClick(HandType hand)
         {
+            if (Of(hand) != ActiveHand) return;
             Clicks++;
             _frame.ClickButton(0);
         }
 
-        void OnPress(HandType hand) => _frame.ButtonDown(0);
-
-        void OnRelease(HandType hand) => _frame.ButtonUp(0);
-
-        void OnTracked(HandType hand)
+        void OnPress(HandType hand)
         {
-            TrackedHands |= hand;
+            if (Of(hand) == ActiveHand) _frame.ButtonDown(0);
         }
 
-        void OnLost(HandType hand)
+        void OnRelease(HandType hand)
         {
-            LostCount++;
-            TrackedHands &= ~hand;
-            if (TrackedHands != HandType.None) return;
-            // No hand is tracked: everything held is let go at once, and nothing is held until a hand is back.
-            _frame.ReleaseAll();
+            if (Of(hand) == ActiveHand) _frame.ButtonUp(0);
         }
 
         public bool GetKeyDown(KeyCode key) => _frame.GetKeyDown(key);

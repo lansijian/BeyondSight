@@ -12,6 +12,10 @@ namespace BeyondSight.Boot
         void Awake()
         {
             LaunchConfiguration.Override(AppLaunchMode.XRSimulation);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // AR02: the spatial simulator (a head and two hands that are made up) starts the game itself.
+            gameObject.AddComponent<SpatialSimulator>();
+#endif
         }
     }
 }

@@ -3,6 +3,7 @@
   "rootNamespace": "BeyondSight.XR",
   "references": [
     "BeyondSight.Input",
+    "BeyondSight.Runtime",
     "Rokid.Unity.XR",
     "Unity.XR.Management"
   ],

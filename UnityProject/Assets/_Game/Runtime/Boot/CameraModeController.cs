@@ -37,6 +37,12 @@ namespace BeyondSight.Boot
                     Debug.Log("[CAMERA] mode=XRSimulation: the PC camera, driven by the simulated XR source");
                     return new CameraModeController(CameraMode.XRSimulation, desktopCamera);
                 case AppLaunchMode.RokidDevice:
+                    if (LaunchContext.HasRig)
+                    {
+                        // The launch brought the XR rig (AR02): its camera is the only camera and its listener the only one.
+                        Debug.Log("[CAMERA] mode=RokidDevice: the XR rig's camera, given by the launch; no PC camera, no tactical camera");
+                        return new CameraModeController(CameraMode.RokidDevice, desktopCamera);
+                    }
                     if (desktopCamera != null)
                     {
                         desktopCamera.enabled = false;

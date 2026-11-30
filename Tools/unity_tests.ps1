@@ -1,5 +1,6 @@
 param([string]$Tag = 'tests', [int]$TimeoutMinutes = 8,
-      [ValidateSet('EditMode','PlayMode')][string]$Platform = 'EditMode')   # -Platform PlayMode: the simulation tests (AR01)
+      [ValidateSet('EditMode','PlayMode')][string]$Platform = 'EditMode',   # -Platform PlayMode: the simulation tests (AR01)
+      [string]$Filter = '')   # -Filter: only the tests whose name contains this (a test, a fixture, a namespace)
 # EditMode or PlayMode tests under the shared Unity lock. -runTests without -quit keeps the editor open, so we wait
 # for the results file, give Unity a moment to flush, then stop it. Prints pass/fail counts and failures.
 $ErrorActionPreference = 'Continue'
@@ -11,8 +12,9 @@ $res = Join-Path $root "Evidence\$Tag.xml"
 Remove-Item -LiteralPath $res -Force -ErrorAction SilentlyContinue
 Enter-UnityLock
 try {
-  $p = Start-Process -FilePath 'D:\Unity\Editor\Unity.exe' -PassThru -ArgumentList @(
-    '-batchmode','-nographics','-projectPath',$proj,'-runTests','-testPlatform',$Platform,'-testResults',$res,'-logFile',$log)
+  $run = @('-batchmode','-nographics','-projectPath',$proj,'-runTests','-testPlatform',$Platform,'-testResults',$res,'-logFile',$log)
+  if ($Filter) { $run += @('-testFilter', $Filter) }
+  $p = Start-Process -FilePath 'D:\Unity\Editor\Unity.exe' -PassThru -ArgumentList $run
   $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
   while (-not $p.HasExited -and -not (Test-Path -LiteralPath $res) -and (Get-Date) -lt $deadline) { Start-Sleep 2 }
   Start-Sleep 3

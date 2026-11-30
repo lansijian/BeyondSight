@@ -1,0 +1,22 @@
+{
+  "name": "BeyondSight.RokidXR.Editor",
+  "rootNamespace": "BeyondSight.XR.Editor",
+  "references": [
+    "BeyondSight.Input",
+    "BeyondSight.RokidXR",
+    "BeyondSight.Runtime",
+    "Unity.XR.Management.Editor",
+    "Unity.XR.OpenXR"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

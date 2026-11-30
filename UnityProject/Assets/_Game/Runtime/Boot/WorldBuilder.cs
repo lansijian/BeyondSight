@@ -56,6 +56,20 @@ namespace BeyondSight.Boot
             return d.sqrMagnitude < 1e-6f ? Quaternion.identity : Quaternion.LookRotation(d.normalized, Vector3.up);
         }
 
+        /// <summary>
+        /// For AR (AR02): what fills the PC sky is hidden — the far mountains with the cloud sea — and the floating
+        /// battlefield (islands, roads, temple, gates, pads) stays. The room is the background there.
+        /// </summary>
+        public static void SetArBackground()
+        {
+            var world = GameObject.Find("World");
+            if (world == null) return;
+            int hidden = 0;
+            foreach (Transform t in world.GetComponentsInChildren<Transform>(true))
+                if (t != world.transform && t.name.StartsWith("ENV_Far")) { t.gameObject.SetActive(false); hidden++; }
+            Debug.Log("[WORLD] AR background: " + hidden + " far-mountain / cloud-sea object(s) hidden");
+        }
+
         public static Transform Build()
         {
             var root = new GameObject("World").transform;

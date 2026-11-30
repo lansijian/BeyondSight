@@ -36,10 +36,14 @@ namespace BeyondSight.Boot
             if (a == "xrsim" || a == "xrsimulation") return AppLaunchMode.XRSimulation;
             if (a == "rokid" || a == "device") return AppLaunchMode.RokidDevice;
             if (a == "desktop") return AppLaunchMode.Desktop;
-            // Without the argument it is the PC game, on Android too: until the XR rig is in the game a RokidDevice
-            // launch would have no camera at all. AR02 brings the rig, and then an Android build without the
-            // argument becomes the device launch.
+            // Without the argument: the PC game, and on an Android device build the Rokid launch (the XR build
+            // brings its rig, LaunchContext, with it). A plain Android build of the PC game has no rig and would
+            // show nothing: give it -bsLaunch desktop.
+#if UNITY_ANDROID && !UNITY_EDITOR
+            return AppLaunchMode.RokidDevice;
+#else
             return AppLaunchMode.Desktop;
+#endif
         }
 
         static string Argument(string key)
