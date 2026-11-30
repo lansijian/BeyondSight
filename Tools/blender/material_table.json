@@ -1,0 +1,386 @@
+{
+  "_doc": "Single source of truth for BS_* materials. Blender (bs_materials.py) and Unity (material builder) both read this. tile_m = metres covered by one texture tile; UV0 of every mesh is in METRES (see bs_uv.py), so Blender mapping scale = 1/tile_m and Unity _BaseMap tiling = 1/tile_m.",
+  "materials": {
+    "BS_Stone": {
+      "set": "Tiles143",
+      "tile_m": 2.4,      "detail_m": 44.0,      "detail_strength": 2.0,
+
+
+      "tint": [
+        0.84,
+        0.78,
+        0.7
+      ],
+      "use": "main floor pavers, plaza, stair treads (warm weathered limestone). Tint 2026-11-26 17:50: warm sandstone, the lightest stone of the set so that a lane stands out from BS_StoneField; before it was 0.84,0.93,1.06 (cool, almost white)"
+    },
+    "BS_StoneField": {
+      "set": "Tiles143",
+      "tile_m": 3.2,      "detail_m": 46.0,      "detail_strength": 2.0,
+
+
+      "tint": [0.66, 0.6, 0.55],
+      "use": "NEW (2026-11-26): the ground the lanes cross: plaza, wings and temple stage. Same pavers as BS_Stone, a tile and a third larger and a shade darker, so that a lane (BS_Stone) stands out from the platform it lies on. First tint 0.76,0.76,0.82, the warmest of four tried from the game camera with -bsTint (Evidence/Lane01_Q55, Lane02_Q55_V1..V3; sheet Evidence/art/LanePass01_Q55/field_tints.jpg). Replaced on 2026-11-26 17:50 by a warm mid-value sandstone (T1 of Evidence/StoneTint01_Q65_T1..T3, sheet Evidence/art/StoneTintPass01_Q65): REF01's platform is a tan stone in the middle of the value range where ours was pale and cool, and a pale platform did not separate from the white cloud sea around it (Evidence/art/LookDevPass01_Q65, LookDevPass02_Q65)"
+    },
+    "BS_StoneBand": {
+      "set": "Tiles143",
+      "tile_m": 2.4,      "detail_m": 40.0,      "detail_strength": 2.0,
+
+
+      "tint": [0.46, 0.42, 0.4],
+      "use": "NEW (2026-11-26): two wide dark bands across the plaza (env_islands.py). REF01's platform is ringed by wide bands of a darker stone; ours had hairlines. Tint 0.56,0.58,0.68 (cool) until 2026-11-26 17:50, warm brown since, with the rest of the stone"
+    },
+    "BS_StoneTrim": {
+      "set": "Marble014",
+      "tile_m": 2.0,
+      "tint": [
+        0.88,
+        0.82,
+        0.74
+      ],
+      "use": "inlay rings, step nosings, door frames, pedestals (cream veined marble). Tint 1,1,1 until 2026-11-26 17:50; a warm cream since, with the rest of the stone (1.0 next to the warmer stone read as blue-white)"
+    },
+    "BS_StoneBase": {
+      "set": "Bricks113A",
+      "tile_m": 2.0,
+      "tint": [
+        0.88,
+        0.8,
+        0.7
+      ],
+      "use": "retaining walls, foundations, fascia under the rim (blocky weathered stone). Tint 0.97,0.94,0.9 until 2026-11-26 17:50"
+    },
+    "BS_Rock": {
+      "set": "Rock060",
+      "tile_m": 4.0,
+      "tint": [
+        1.0,
+        0.96,
+        0.9
+      ],
+      "use": "island undersides, cliffs"
+    },
+    "BS_Cliff": {
+      "set": "Rock051",
+      "tile_m": 5.0,
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "use": "layered cliff faces beside waterfalls, far spires"
+    },
+    "BS_Bronze": {
+      "set": "Metal008",
+      "tile_m": 1.0,
+      "tint": [
+        1.0,
+        0.85,
+        0.65
+      ],
+      "use": "aged bronze: tower bodies, gate frames, rails, lantern housings"
+    },
+    "BS_Gold": {
+      "set": "Metal048A",
+      "tile_m": 1.0,
+      "tint": [
+        1.0,
+        0.9,
+        0.7
+      ],
+      "use": "brushed gold: edge lines, finials, armillary rings, inlay"
+    },
+    "BS_DarkMetal": {
+      "set": "Metal046B",
+      "tile_m": 1.0,
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "use": "dark steel: enemy armour, joints, mechanisms"
+    },
+    "BS_Jade": {
+      "color": [
+        0.22,
+        0.58,
+        0.52
+      ],
+      "roughness": 0.28,
+      "metallic": 0.0,
+      "use": "jade solid parts"
+    },
+    "BS_JadeGlow": {
+      "color": [
+        0.15,
+        0.85,
+        0.9
+      ],
+      "emission": [
+        0.15,
+        0.9,
+        0.95
+      ],
+      "emission_strength": 4.0,
+      "use": "cyan glow: portals, core, skill, Boss ONLY"
+    },
+    "BS_Glass": {
+      "color": [
+        0.45,
+        0.85,
+        0.85
+      ],
+      "roughness": 0.05,
+      "alpha": 0.35,
+      "use": "lantern glass, core vessel"
+    },
+    "BS_Wood": {
+      "color": [
+        0.2,
+        0.12,
+        0.07
+      ],
+      "roughness": 0.62,
+      "use": "poles, beams, dark timber"
+    },
+    "BS_Cloth": {
+      "color": [
+        0.1,
+        0.36,
+        0.38
+      ],
+      "roughness": 0.85,
+      "use": "banners (teal cloth)"
+    },
+    "BS_RoofTile": {
+      "color": [
+        0.17,
+        0.24,
+        0.26
+      ],
+      "roughness": 0.45,
+      "use": "curved tile roofs (dark teal-grey)"
+    },
+    "BS_LanternGlow": {
+      "color": [
+        1.0,
+        0.62,
+        0.25
+      ],
+      "emission": [
+        1.0,
+        0.6,
+        0.22
+      ],
+      "emission_strength": 6.0,
+      "use": "warm lantern flames"
+    },
+    "BS_Blossom": {
+      "color": [
+        0.9,
+        0.38,
+        0.5
+      ],
+      "roughness": 0.8,
+      "use": "NEW (props-art): blossom petal cards, pale pink-cream. Cards are kite quads with UV 0..1; Unity: Cull Off (cards are double sided), alpha-clip optional"
+    },
+    "BS_BlossomDeep": {
+      "color": [
+        0.64,
+        0.12,
+        0.27
+      ],
+      "roughness": 0.8,
+      "use": "NEW (props-art): deeper pink accent cards inside blossom clusters"
+    },
+    "BS_EnemyRed": {
+      "color": [
+        0.5,
+        0.045,
+        0.035
+      ],
+      "roughness": 0.5,
+      "metallic": 0.15,
+      "use": "enemy armour lacquer: deep hostile red (crawler shell, spearman and armoured accents). Own role so the enemy red is not the blossom trees' pink"
+    },
+    "BS_Leaf": {
+      "color": [
+        0.12,
+        0.26,
+        0.1
+      ],
+      "roughness": 0.8,
+      "use": "NEW (props-art): dark green leaf cards that give blossom clusters depth; also the underside of a pine's needle pads (pine_lib.py)"
+    },
+    "BS_Pine": {
+      "color": [0.16, 0.33, 0.13],
+      "roughness": 0.85,
+      "use": "NEW (2026-11-26): the top of a pine's needle pads in shade (Tools/blender/pine_lib.py; the far scenery's pines, env_far.py)"
+    },
+    "BS_PineLight": {
+      "color": [0.27, 0.47, 0.19],
+      "roughness": 0.85,
+      "use": "NEW (2026-11-26): the top of a pine's needle pads towards the light and on its upper branches"
+    },
+    "BS_FarRock": {
+      "color": [
+        0.4,
+        0.46,
+        0.56
+      ],
+      "roughness": 0.9,
+      "shader": "BeyondSight/FarRock",
+      "ledgecolor": [0.58, 0.55, 0.50],
+      "linecolor": [0.27, 0.31, 0.40],
+      "ledge": 0.6,
+      "linemetres": 6.0,
+      "linestrength": 0.45,
+      "breakup": 0.3,
+      "wrap": 0.25,
+      "fog": 1.0,
+      "use": "NEW (env-temple): distant rock masses, no texture, tinted by fog in Unity. 2026-11-26: darkened from 0.62/0.68/0.76, which the fog took to near white so that the masses read as pale paper (Evidence/art/EnvPass02_Q35/rocks_clouds_zoom.jpg); REF01 keeps its mountains well below its clouds in value. 2026-11-30: drawn by BeyondSight/FarRock (Resources/Shaders/BS_FarRock.shader) - color is the wall colour, the shelves (flat faces) take ledgecolor, a darker line every linemetres of height; before that the role was URP/Lit with color alone"
+    },
+    "BS_Water": {
+      "color": [
+        0.78,
+        0.92,
+        0.96
+      ],
+      "roughness": 0.1,
+      "alpha": 0.55,
+      "use": "NEW (env-temple): waterfall ribbons. Unity: transparent, scroll V, double sided"
+    },
+    "BS_Cloud": {
+      "color": [
+        0.58,
+        0.61,
+        0.7
+      ],
+      "roughness": 1.0,
+      "alpha": 0.9,
+      "shader": "BeyondSight/Cloud",
+      "shadow": [0.42, 0.43, 0.50],
+      "mid": [0.64, 0.64, 0.70],
+      "lit": [0.86, 0.84, 0.84],
+      "rimcolor": [1.0, 0.95, 0.86],
+      "rim": 0.6,
+      "wrap": 0.2,
+      "up": 0.35,
+      "sun": 0.45,
+      "suntint": 0.22,
+      "bias": -0.4,
+      "basey": -9.0,
+      "topy": 4.0,
+      "height": 0.75,
+      "scale": 34.0,
+      "bump": 1.6,
+      "breakup": 0.35,
+      "edge": 0.7,
+      "erode": 0.5,
+      "noisealpha": 0.0,
+      "opacity": 1.0,
+      "fog": 0.5,
+      "stretch": 0.45,
+            "use": "Cloud banks, drawn by the project's own shader BeyondSight/Cloud (2026-11-26; Resources/Shaders/BS_Cloud.shader, noise made at run time by CloudLook.cs). The values below are the shader's light model: white tops, blue-violet shade, a share of the scene's fog. They were chosen from twelve tries at the game camera (Evidence/Cloud01_Q53, Cloud02_Q53_A..L, sheets in Evidence/art/CloudStudy02_Q53). color, roughness and alpha are for the Blender preview only. Before this the banks were lit surfaces, and read as a flat pale blue field: the fog had taken 12-79% of their colour and every face the camera saw was in its own shade. -bsCloud changes any of them for one launch. 2026-11-27, layering (Docs/VERIFICATION_LOG.md 9.37): the light is held down by the height in the cloud (height 0.9 with bias -0.55), so the feet of the banks and the valleys between their heads fall into the shade colour while the tops stay as they were; the shade is a grey blue instead of a saturated blue-violet, like the shade of REF01's clouds (sampled: luminance 94-122, R-B -6 to -29); the share of the sun direction went from 0.55 to 0.45 and the colour breakup from 0.85 to 0.6. Values before: shadow 0.4, 0.46, 0.7; mid 0.64, 0.71, 0.88; lit 1.0, 0.975, 0.92; wrap 0.5; sun 0.55; bias 0.0; height 0.0; breakup 0.85. Play_flat_clouds.cmd starts with those. Chosen from twenty-two tries at the game camera (Evidence/CloudLayer01_Q94_A0 .. CloudLayer05_Q94_Q4, sheets in Evidence/art/CloudLayerPass01_Q94, CloudLayerPass02_Q94). 2026-11-28 night, soft clouds (Q157, Docs/VERIFICATION_LOG.md 9.52): the user found the banks still like opaque lumps of rock. The shade is lighter and less blue (0.42, 0.43, 0.50), the mid lighter, the light is held down less by the height (0.75 for 0.9, bias -0.4 for -0.55), the bump is weaker (1.6 for 2.6: at 2.6 the noise bent the normal into sharp ridges) with less colour breakup (0.35), the rim stronger (0.6), the silhouette softer and more torn (edge 0.7, erode 0.5) and the noise's forms are drawn out into streaks away from the camera (stretch 0.45). Chosen from nine tries at the game camera (Evidence/Q155_clouda..d with the old switch, Q156_clouda, e, f, g, h, i; sheets in Evidence/art/CloudSoft01_Q157). The floor (BS_CloudSea) is not changed. The values before, for -bsCloud: shadow 0.34,0.36,0.42; mid 0.56,0.56,0.62; rim 0.3; bias -0.55; height 0.9; bump 2.6; breakup 0.6; edge 0.45; erode 0.35; stretch 1"
+    },
+    "BS_CloudSea": {
+      "color": [
+        0.82,
+        0.84,
+        0.9
+      ],
+      "roughness": 1.0,
+      "shader": "BeyondSight/Cloud",
+      "shadow": [0.08, 0.11, 0.24],
+      "mid": [0.14, 0.19, 0.36],
+      "lit": [0.22, 0.28, 0.46],
+      "rimcolor": [1.0, 0.95, 0.86],
+      "rim": 0.0,
+      "wrap": 0.5,
+      "up": 0.5,
+      "sun": 0.45,
+      "suntint": 0.2,
+      "bias": -0.1,
+      "basey": -9.0,
+      "topy": 4.0,
+      "height": 0.0,
+      "scale": 70.0,
+      "bump": 0.4,
+      "breakup": 0.2,
+      "edge": 1.0,
+      "erode": 0.0,      "noisealpha": 0.0,
+
+      "opacity": 1.0,
+      "fog": 0.7,
+      "stretch": 1.0,
+      "use": "NEW (env-far, 2026-11-25): opaque cloud floor under the island. Without it the skybox's lower half shows as a flat blue-grey sea on every side. Briefly darkened the same evening on a wrong diagnosis and put back: the white in a low diagnostic camera was sunlit plaza stone at a grazing angle, not this floor. 2026-11-27, layering (Docs/VERIFICATION_LOG.md 9.37): the floor is now the darker sea that shows between the far banks, a smooth deep blue-grey (the earlier darkening was of the wrong thing for the wrong reason; this one is seen in the game frame between the two far rows and beyond them, and the flanks do not depend on it: darkening it alone changed nothing measurable). Values before: shadow 0.6, 0.67, 0.84; mid 0.82, 0.86, 0.94; lit 1.0, 0.98, 0.93; bias 0.05; bump 1.0; breakup 0.6; fog 0.9. Play_flat_clouds.cmd starts with those"
+    },
+        "BS_RiftSwirl": {
+      "texture": "Rift/swirl_a",
+      "alpha_texture": true,
+      "files": {
+        "Color": "UnityProject/Assets/_Game/Art/Textures/Rift/swirl_a.png",
+        "Emission": "UnityProject/Assets/_Game/Art/Textures/Rift/swirl_a.png"
+      },
+      "tile_m": 1.0,
+      "color": [
+        0.02,
+        0.05,
+        0.06
+      ],
+      "roughness": 0.6,
+      "emission": [
+        0.15,
+        0.9,
+        0.95
+      ],
+      "emission_strength": 0.9,
+      "use": "NEW (rift gate look, 2026-11-25): outer swirl layer of a rift gate. Self-made RGBA picture (Tools/py/make_rift_swirl.py, own work); alpha comes from the picture and it is also the emission map. Unity: RiftGateView drives emission and rotation by gate state"
+    },
+    "BS_RiftSwirl2": {
+      "texture": "Rift/swirl_b",
+      "alpha_texture": true,
+      "files": {
+        "Color": "UnityProject/Assets/_Game/Art/Textures/Rift/swirl_b.png",
+        "Emission": "UnityProject/Assets/_Game/Art/Textures/Rift/swirl_b.png"
+      },
+      "tile_m": 1.0,
+      "color": [
+        0.02,
+        0.05,
+        0.06
+      ],
+      "roughness": 0.6,
+      "emission": [
+        0.15,
+        0.9,
+        0.95
+      ],
+      "emission_strength": 0.9,
+      "use": "NEW (rift gate look, 2026-11-25): inner swirl layer, turns against the outer one"
+    },
+    "BS_RiftBack": {
+      "color": [
+        0.02,
+        0.09,
+        0.1
+      ],
+      "roughness": 0.85,
+      "use": "NEW (rift gate look, 2026-11-25): the dark mouth behind the swirls. The first pass used BS_Jade here, which is light enough that the arms did not stand out"
+    },
+    "BS_FrostGlow": {
+      "color": [
+        0.7,
+        0.88,
+        1.0
+      ],
+      "roughness": 0.2,
+      "emission": [
+        0.55,
+        0.8,
+        1.0
+      ],
+      "emission_strength": 1.2,
+      "use": "NEW (tower, 2026-11-25): the ice crystal of the frost tower (TWR_Frost). Pale blue, kept under 1.0 on red so it does not clip to white"
+    }
+  }
+}

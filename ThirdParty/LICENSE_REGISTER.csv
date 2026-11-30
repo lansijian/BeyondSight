@@ -1,0 +1,21 @@
+﻿asset_id,source_url,license,license_url,retrieved,files_kept,used_for,notes
+Travertine009,https://ambientcg.com/a/Travertine009,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,candidate: ground stone,
+Tiles143,https://ambientcg.com/a/Tiles143,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,candidate: ground stone,
+PavingStones150,https://ambientcg.com/a/PavingStones150,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,candidate: lane paving,photogrammetry
+Metal008,https://ambientcg.com/a/Metal008,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,candidate: aged bronze,
+Metal048A,https://ambientcg.com/a/Metal048A,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,candidate: gold trim,
+Rock058,https://ambientcg.com/a/Rock058,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,candidate: island underside,
+Rock063,https://ambientcg.com/a/Rock063,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,candidate: cliff,photogrammetry
+Marble012,https://ambientcg.com/a/Marble012,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,candidate: trim stone,Quaternius_AnimatedMech,https://quaternius.com/packs/animatedmech.html,CC0-1.0,https://creativecommons.org/publicdomain/zero/1.0/,2026-11-22 +08:00,Blends+FBX (Flat Colors + Textured),candidate: enemy base rigs (George/Leela/Mike/Stan),copied from legacy ArtSource/ThirdPartyIncoming; license text in ThirdParty/Quaternius_Mech/License.txt
+Concrete048,https://ambientcg.com/a/Concrete048,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,chosen for hero set,
+Bricks113A,https://ambientcg.com/a/Bricks113A,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,chosen for hero set,
+Tiles078,https://ambientcg.com/a/Tiles078,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,chosen for hero set,
+Rock060,https://ambientcg.com/a/Rock060,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,chosen for hero set,
+Rock051,https://ambientcg.com/a/Rock051,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,chosen for hero set,
+Marble014,https://ambientcg.com/a/Marble014,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,chosen for hero set,
+Metal046B,https://ambientcg.com/a/Metal046B,CC0-1.0,https://docs.ambientcg.com/license/,2026-11-22 +08:00,2K-JPG,chosen for hero set,
+kloofendal_48d_partly_cloudy_puresky,https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky,CC0-1.0,https://polyhaven.com/license,2026-11-22 +08:00,2k HDR,sky + environment reflections (Unity Skybox/Panoramic),
+RiftSwirlA,self-made (procedural: Tools/py/make_rift_swirl.py),own work (no third-party material),-,2026-11-25 +08:00,512-PNG,rift gate outer swirl layer (role BS_RiftSwirl),alpha and emission come from the same picture
+RiftSwirlB,self-made (procedural: Tools/py/make_rift_swirl.py),own work (no third-party material),-,2026-11-25 +08:00,512-PNG,rift gate inner swirl layer (role BS_RiftSwirl2),turns against the outer layer
+Tiles143Detail,self-made (procedural: Tools/py/make_stone_detail.py),own work (no third-party material),-,2026-11-26 +08:00,512-PNG,large-scale stains over the Tiles143 pavers (URP/Lit detail albedo x2 on BS_Stone BS_StoneField BS_StoneBand),linear data: 0.5 is neutral; tiles without a seam
+CloudNoise,self-made at run time (UnityProject/Assets/_Game/Runtime/Boot/CloudLook.cs),own work (no third-party material),-,2026-11-26 +08:00,no file (computed on start),noise read by the cloud shader BeyondSight/Cloud,listed for completeness: nothing is stored or shipped

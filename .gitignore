@@ -1,0 +1,72 @@
+# BeyondSight - Q197 baseline
+# Generated files, caches, build output and evidence never enter the repository.
+# Nothing in here excludes an asset type: .png, .jpg, .fbx, .hdr, .wav ... inside Assets are game assets
+# and are committed.
+
+# ---- Unity: generated / cache / machine state (any depth) ----
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]serSettings/
+MemoryCaptures/
+Recordings/
+Assets/AssetStoreTools*
+Assets/Plugins/Editor/JetBrains*
+
+# ---- Project outputs (written by the Tools scripts; never committed) ----
+/Evidence/
+/Builds/
+/Backups/
+# Stamp of MaterialBuilder (Assets/_Game/Editor/MaterialBuilder.cs). Unity does not import dot-files; the
+# builder writes it again on the first build, so a clone regenerates the materials once and is clean after it.
+UnityProject/Assets/_Game/Art/Materials/.table_stamp
+
+# ---- IDE / editor ----
+.vs/
+.vscode/
+.idea/
+.consulo/
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.opensdf
+*.sdf
+*.sln.docstates
+
+# ---- Python / Blender caches and backups ----
+__pycache__/
+*.pyc
+*.blend1
+*.blend2
+*.blend@
+*.swp
+
+# ---- OS ----
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+# ---- Secrets: a safety net. The baseline contains none of these. ----
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.pfx
+*.p12
+*.pem
+id_rsa
+id_ed25519
+secrets.json

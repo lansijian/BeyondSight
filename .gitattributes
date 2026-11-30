@@ -1,0 +1,52 @@
+# BeyondSight - Q197 baseline
+#
+# Files are stored exactly as they are in the working tree. Git never converts line endings in this
+# repository, in either direction: what a clone contains is byte for byte what was committed. Every
+# Unity source and YAML file here is LF; a few data files written by Windows tools are CRLF. Neither is
+# changed, so meta files, GUIDs and serialized assets round-trip untouched whatever a machine's
+# core.autocrlf says.
+* -text
+
+# Unity YAML assets: Unity's semantic merge tool. It is used only after it is configured once per machine:
+#     git config merge.unityyamlmerge.name "Unity SmartMerge (YAMLMerge)"
+#     git config merge.unityyamlmerge.driver "'<Unity>/Editor/Data/Tools/UnityYAMLMerge.exe' merge -p %O %B %A %L %P"
+#     git config merge.unityyamlmerge.recursive binary
+# Without that configuration Git falls back to its normal text merge for these files.
+*.unity merge=unityyamlmerge
+*.prefab merge=unityyamlmerge
+*.asset merge=unityyamlmerge
+*.mat merge=unityyamlmerge
+*.anim merge=unityyamlmerge
+*.controller merge=unityyamlmerge
+*.overrideController merge=unityyamlmerge
+*.playable merge=unityyamlmerge
+*.shaderGraph merge=unityyamlmerge
+*.vfx merge=unityyamlmerge
+
+# Binary assets: no line-ending handling, no text diff, no text merge
+*.fbx binary
+*.blend binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tga binary
+*.psd binary
+*.exr binary
+*.hdr binary
+*.tif binary
+*.tiff binary
+*.dds binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.flac binary
+*.aiff binary
+*.ttf binary
+*.otf binary
+*.dll binary
+*.exe binary
+*.so binary
+*.dylib binary
+*.unitypackage binary
+*.apk binary
+*.aab binary
