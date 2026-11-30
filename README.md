@@ -22,7 +22,7 @@ development on its own branches and has not run on a device; see "Roadmap".
 | Played on | Windows 10/11 x64, mouse and keyboard |
 | Engine | Unity **2022.3.62f3c1**, Universal RP 14.0.12 |
 | Rules | Three guards (bolt, piercer, frost), three enemies (armoured soldier, spearman, runner), four waves, the Boss 断界将, 26 upgrades, a rift chart rolled per wave |
-| Tests | 111 EditMode tests of the baseline, 35 more of the input and spatial layers, 2 PlayMode tests of the simulation launches — all passing |
+| Tests | 111 EditMode tests of the baseline, 35 more of the input and spatial layers, 6 PlayMode tests of the simulation launches and the spatial game (one plays a whole battle by hand) — all passing |
 | Scripted battle | A standard battle played by the scripted player ends with event-log hash `aa7b506143cf` |
 | Not in this version | Save to disk and continue, a difficulty choice, moving a guard or buying a pad from the HUD, touch input, any AR feature, an Android build |
 
@@ -40,6 +40,7 @@ BeyondSight/
 │  │  ├─ Runtime/Battle/         the battle adapter, the HUD, views, effects, sound, settings
 │  │  ├─ Runtime/Input/          the input layer: sources are interchangeable (desktop, simulated, device)
 │  │  ├─ Runtime/Spatial/        placing the battlefield in a room and moving it with two hands (AR)
+│  │  ├─ Runtime/Ar/              the battle's interface in the room: uGUI + TextMeshPro hit by the hand's ray (AR)
 │  │  ├─ Editor/                 build entry, material builder, look set-up, import rules
 │  │  ├─ Tests/EditMode/         the EditMode tests
 │  │  ├─ Art/, Resources/        materials, textures, shaders, models, HUD pictures, pipeline assets
@@ -68,7 +69,7 @@ M switches the sound, Esc cancels. W A S D or the arrows move the camera, Q and 
 +/- zoom, F returns to the home view, F11 switches full screen. The settings panel (gear, top right) has
 display, sound and the keys.
 
-**Tests** (146 EditMode, about a minute after the first open; `-Platform PlayMode -Tag my_playmode` runs the 2 PlayMode tests):
+**Tests** (146 EditMode, about a minute after the first open; `-Platform PlayMode -Tag my_playmode` runs the 6 PlayMode tests):
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File Tools\unity_tests.ps1 -Tag my_tests
@@ -118,13 +119,16 @@ Station Pro). The work runs in six phases, AR01 to AR06 (`Docs/AR_ROADMAP.md`); 
   read through a small input layer (desktop, simulated and device sources are interchangeable); a
   simulation scene (`Assets/_Game/Scenes/XRSimulation.unity`) in which the Editor plays the game on a
   simulated XR source; a Rokid adapter package (`XRSdk/`) that is not part of the PC game.
-- **In development — AR02, the spatial battlefield** (branch `feature/ar02-spatial`): each hand on its
-  own as input; the whole battlefield as one object with its own place in a room (`BattlefieldSpace`),
-  placed by pointing and moved with two hands (translate, scale, rotate); the same scene as a simulator
-  of head and hands; the Rokid XR build of the game made from a commit in a staged workspace
-  (`Tools/xr/`), so that the PC game's manifest never holds the SDK. Nothing of it has run on a device.
-- **Planned.** A world-space interface in place of the screen-space HUD, so the battle can be played by
-  hand: pointing to choose, pinching or grabbing to place a guard on a pad, gestures to open a rift link.
+- **Done, not on a device — AR02, the spatial battlefield** (branch `feature/ar02-spatial`): each hand on
+  its own as input; the whole battlefield with its own place in a room (`BattlefieldSpace`), placed by
+  pointing and moved with two hands (translate, scale, rotate); the same scene as a simulator of head and
+  hands; the Rokid XR build of the game made from a commit in a staged workspace (`Tools/xr/`), so that
+  the PC game's manifest never holds the SDK.
+- **In development — AR03, the battle by hand** (branch `feature/ar03-device-candidate`): the contract of
+  spaces made strict; the battle's interface in the room (uGUI + TextMeshPro: resources, guard cards, the
+  panel of a pad, the rift links, the orders, the choice of a card, the result), hit by the hand's ray,
+  every order through the rules. A whole battle is played by hands alone in the simulator; the APK of it
+  waits for a device.
 - **Planned.** Taking over a guard by hand: the player aims a guard's weapon and fires it, beside the
   guards that fire on their own. The rules have no command for this today.
 - **Planned.** The device's rendering settings, comfort, frame rate and heat; the device acceptance list.

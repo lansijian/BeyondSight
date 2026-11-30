@@ -20,7 +20,7 @@ namespace BeyondSight.Ar
     public static class ArTheme
     {
         // 墨青 ink-teal, 古铜 bronze, 青玉 jade. No pure black: the panels are dark teal and let a little through.
-        public static readonly Color Ink = new Color(0.035f, 0.16f, 0.18f, 0.86f);
+        public static readonly Color Ink = new Color(0.035f, 0.16f, 0.18f, 0.92f);
         public static readonly Color InkLight = new Color(0.09f, 0.30f, 0.32f, 0.92f);
         public static readonly Color InkDeep = new Color(0.02f, 0.09f, 0.10f, 0.95f);
         public static readonly Color Bronze = new Color(0.80f, 0.56f, 0.28f, 1f);
@@ -56,6 +56,24 @@ namespace BeyondSight.Ar
             texture.Apply(false, true);
             _round = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
             return _round;
+        }
+    }
+
+    public static class ArFills
+    {
+        /// <summary>
+        /// How much of a fill (a bar, the hold on a button) is shown, 0 to 1: the fill is a plain image whose right
+        /// anchor is moved. Not Image's Filled type: in the first screenshots of 2026-12-01 a Filled image with an
+        /// amount of 0 drew its whole rectangle over the cards.
+        /// </summary>
+        public static void SetFill(Image fill, float fraction)
+        {
+            if (fill == null) return;
+            RectTransform rt = fill.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = new Vector2(Mathf.Clamp01(fraction), 1f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
         }
     }
 
@@ -155,7 +173,7 @@ namespace BeyondSight.Ar
         public void Progress(float value)
         {
             Progress01 = value;
-            if (_fill != null) _fill.fillAmount = Mathf.Clamp01(value);
+            if (_fill != null) ArFills.SetFill(_fill, value);
         }
 
         public void SetHover(bool hovered)
@@ -170,7 +188,7 @@ namespace BeyondSight.Ar
             Color c = _base;
             if (Chosen) c = Color.Lerp(_base, ArTheme.Jade, 0.45f);
             if (Hovered && Enabled) c = Color.Lerp(c, ArTheme.Gold, 0.55f);
-            if (!Enabled) c = new Color(c.r, c.g, c.b, c.a * 0.45f);
+            if (!Enabled) c = new Color(c.r * 0.55f, c.g * 0.55f, c.b * 0.55f, c.a * 0.55f);   // dark and faint: not to be taken for lit
             _image.color = c;
             float scale = Hovered && Enabled ? 1.05f : 1f;
             _image.rectTransform.localScale = new Vector3(scale, scale, 1f);
@@ -284,11 +302,10 @@ namespace BeyondSight.Ar
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.pivot = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = Vector2.zero; rt.sizeDelta = Vector2.zero;
             fill.color = colour;
-            fill.type = Image.Type.Filled;
-            fill.fillMethod = Image.FillMethod.Horizontal;
-            fill.fillOrigin = 0;
-            fill.fillAmount = 1f;
             fill.raycastTarget = false;
+            ArFills.SetFill(fill, 0f);   // nothing shown until a value is set
+            // The bar's bed and its fill are laid out by anchors; see SetFill.
+            fill.rectTransform.anchorMax = new Vector2(1f, 1f);
             return fill;
         }
 
@@ -305,10 +322,10 @@ namespace BeyondSight.Ar
             frt.SetParent(image.rectTransform, false);
             frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one; frt.pivot = new Vector2(0.5f, 0.5f);
             frt.anchoredPosition = Vector2.zero; frt.sizeDelta = Vector2.zero;
-            fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Horizontal; fill.fillOrigin = 0; fill.fillAmount = 0f;
             fill.color = new Color(ArTheme.Gold.r, ArTheme.Gold.g, ArTheme.Gold.b, 0.55f);
             fill.raycastTarget = false;
-            TMP_Text text = Text(name + "Text", x + 0.2f, y, w - 0.4f, h, 1.45f, ArTheme.Paper, TextAlignmentOptions.Center);
+            ArFills.SetFill(fill, 0f);   // nothing shown until a value is set
+            TMP_Text text = Text(name + "Text", x + 0.2f, y, w - 0.4f, h, h < 1.6f ? 1.2f : 1.65f, ArTheme.Paper, TextAlignmentOptions.Center);
             text.transform.SetParent(image.rectTransform, true);
             text.text = label ?? "";
             var button = new ArButton(this, name, image, fill, text, null, colour) { Press = press };
@@ -319,7 +336,7 @@ namespace BeyondSight.Ar
         /// <summary>A guard card: its name and price in large type, what it does in a smaller line under them.</summary>
         public ArButton Card(string name, float x)
         {
-            const float w = 13.6f, h = 4.6f, y = 5.9f;
+            const float w = 9.6f, h = 3.5f, y = 2.9f;
             Image image = Box(name, x, y, w, h, ArTheme.InkLight);
             image.type = Image.Type.Sliced; image.sprite = _round;
             Image fill;
@@ -329,11 +346,12 @@ namespace BeyondSight.Ar
             frt.SetParent(image.rectTransform, false);
             frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one; frt.pivot = new Vector2(0.5f, 0.5f);
             frt.anchoredPosition = Vector2.zero; frt.sizeDelta = Vector2.zero;
-            fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Horizontal; fill.fillOrigin = 0; fill.fillAmount = 0f;
             fill.color = new Color(ArTheme.Gold.r, ArTheme.Gold.g, ArTheme.Gold.b, 0.55f);
             fill.raycastTarget = false;
-            TMP_Text title = Text(name + "Text", x + 0.3f, y + 1.7f, w - 0.6f, 2.8f, 1.5f, ArTheme.Paper, TextAlignmentOptions.Center);
-            TMP_Text sub = Text(name + "Sub", x + 0.3f, y + 0.15f, w - 0.6f, 1.5f, 1.05f, ArTheme.Jade, TextAlignmentOptions.Center);
+            ArFills.SetFill(fill, 0f);   // nothing shown until a value is set
+            TMP_Text title = Text(name + "Text", x + 0.3f, y + 1.75f, w - 0.6f, 1.7f, 1.5f, ArTheme.Paper, TextAlignmentOptions.Center);
+            TMP_Text sub = Text(name + "Sub", x + 0.1f, y + 0.1f, w - 0.2f, 1.2f, 1.05f, ArTheme.Jade, TextAlignmentOptions.Center);
+            sub.enableWordWrapping = false;   // one short line
             title.transform.SetParent(image.rectTransform, true);
             sub.transform.SetParent(image.rectTransform, true);
             var button = new ArButton(this, name, image, fill, title, sub, ArTheme.InkLight);
@@ -394,10 +412,13 @@ namespace BeyondSight.Ar
         {
             Transform t = _canvas.transform;
             t.localPosition = trackingPosition;
+            // A canvas shows its face towards -z: its +z points away from the player, and it reads the right way round.
+            // (Pointing +z at the player showed every panel mirrored: seen in the first screenshots, 2026-12-01.)
             Vector3 toHead = head.Position - trackingPosition; toHead.y = 0f;
             Vector3 forward = toHead.sqrMagnitude > 0.0001f ? toHead.normalized : Vector3.back;
-            Quaternion face = Quaternion.LookRotation(forward, Vector3.up);
-            t.localRotation = face * Quaternion.AngleAxis(-tiltDegrees, Vector3.right);
+            Quaternion face = Quaternion.LookRotation(-forward, Vector3.up);
+            // Leaning the top away from the player by the tilt: 0 upright, 90 lying with its face up.
+            t.localRotation = face * Quaternion.AngleAxis(tiltDegrees, Vector3.right);
             t.localScale = Vector3.one * (0.01f * Mathf.Max(0.1f, size));
         }
     }

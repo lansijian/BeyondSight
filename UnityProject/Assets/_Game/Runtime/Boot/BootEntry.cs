@@ -402,7 +402,7 @@ namespace BeyondSight.Boot
                 (CloudLook.Text != null ? " clouds[" + CloudLook.Text + "]" : " clouds[none]");
 
             ApplyLook();
-            if (launch == AppLaunchMode.RokidDevice) SetArBackground();
+            if (launch == AppLaunchMode.RokidDevice || LaunchContext.HasSpatialInput) SetArBackground();   // the simulator stands for AR too
             _renderSwitches = ApplyRenderSwitches();
             string aoArg = ShotRunner.Arg("-bsAO") ?? (_classic ? null : "1.0,0.5");
             if (aoArg == "0") _aoOn = SwitchOffAmbientOcclusion().EndsWith("switched off=0");
@@ -551,8 +551,12 @@ namespace BeyondSight.Boot
         {
             RenderSettings.skybox = null;
             RenderSettings.fog = false;
-            _cam.clearFlags = CameraClearFlags.SolidColor;
-            _cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            // Transparent on a device (the passthrough shows through); the simulator's plain room colour stays.
+            if (LaunchContext.SpatialInput == null || !LaunchContext.SpatialInput.IsSimulated)
+            {
+                _cam.clearFlags = CameraClearFlags.SolidColor;
+                _cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            }
             WorldBuilder.SetArBackground();
             Debug.Log("[HOST] AR background: skybox off, fog off, camera clears to transparent, far mountains and cloud sea hidden");
         }

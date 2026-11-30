@@ -72,7 +72,7 @@ switch ($Action) {
     if (-not $LogcatFile) { $LogcatFile = Join-Path (Get-Location) ("logcat-{0}-{1}.txt" -f $s, (Get-Date -Format 'yyyyMMdd-HHmmss')) }
     Adb logcat -d -t $LogcatLines | Out-File -LiteralPath $LogcatFile -Encoding utf8
     "logcat: $LogcatFile ($LogcatLines lines at most)"
-    Get-Content -LiteralPath $LogcatFile | Select-String -Pattern '\[XR\]|\[HOST\]|\[CAMERA\]|\[SPATIAL\]|\[WORLD\]|FATAL|AndroidRuntime|E Unity' | Select-Object -First 25 | ForEach-Object { '  ' + $_.Line.Substring(0, [Math]::Min(200, $_.Line.Length)) }
+    Get-Content -LiteralPath $LogcatFile | Select-String -Pattern '\[XR\]|\[HOST\]|\[CAMERA\]|\[SPATIAL\]|\[WORLD\]|\[AR\]|\[BATTLE\] cmd|FATAL|AndroidRuntime|E Unity' | Select-Object -First 40 | ForEach-Object { '  ' + $_.Line.Substring(0, [Math]::Min(200, $_.Line.Length)) }
   }
 }
 exit 0

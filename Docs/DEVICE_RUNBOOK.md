@@ -1,7 +1,7 @@
 # Device runbook
 
 How the game is simulated on the PC, built for Android (the PC game and the Rokid XR build), put on Rokid
-AR Studio and checked there. Each section says how far it has been executed (AR02, 2026-11-30). Status
+AR Studio and checked there. Each section says how far it has been executed (AR03, 2026-12-01). Status
 words: `Docs/AR_STATUS.md`.
 
 ## 1. Simulation on the PC — SIM VERIFIED
@@ -20,7 +20,7 @@ left says `SPATIAL SIMULATOR - SIMULATED, not a device`.
 |---|---|
 | **F1 / F2 / F3 / F4** | what the mouse moves: left hand / right hand / both hands / head only |
 | mouse | moves the selection in the view plane, at the hands' depth |
-| hold **Left Shift** | pinch (in "both", both hands pinch) |
+| hold **Left Shift** | pinch (in "both", both hands pinch); keep it held about half a second to confirm a button or a pad |
 | **[** and **]** | hands nearer / farther |
 | **T** / **Y** (both) | hands closer / farther apart — the battlefield scales |
 | **G** / **H** (both) | turn the line between the hands — the battlefield turns about the vertical |
@@ -31,23 +31,39 @@ left says `SPATIAL SIMULATOR - SIMULATED, not a device`.
 | **F12** | place the battlefield again (it follows the ray until confirmed) |
 | **Tab** | confirm the placement (a pinch with the ray on the panel's button does the same) |
 
-What is visible: spheres for thumb tip, index tip and pinch point of each hand, the rays, the two hands'
-midpoint while a two-hand gesture is at work, the extent of the battlefield, a marker on every pad and
-rift gate (gold under the ray, orange when picked), the panel of orders — *Confirm place*, *Place again*,
-*Reset scale*, *Cancel* — with the state and the scale, above the battlefield's far corner.
+What is visible: spheres for thumb tip, index tip and pinch point of each hand, the rays, the extent of the
+battlefield, a marker on every pad and rift gate (gold under the ray, orange when picked), and — since AR03 —
+the battle's interface in the room: the **console** before the battlefield's near edge (the wave, the core's
+life, crystals and rift energy; the three guard cards with their price; *开始潮汐 / 暂停 / 重新开始*; a line
+that says what to do next), the **panel of a pad** that was picked, the **rift panel** when a gate is picked,
+the **choice of a card** and the **result** before the eyes, and the **placement orders** (low while the
+battlefield follows the ray, up on the left once it is placed).
 
 What starts: the battlefield comes up at 0.9 m wide on a plane 35 cm below the eyes, a metre ahead, and
-follows the pointing hand's ray until it is confirmed. Both hands pinching for 0.15 s begin a
-manipulation; moving the midpoint translates, the distance scales (0.6–2.0 of the placed scale), the turn
-of the line rotates. Letting go keeps the place. A hand that is lost ends the gesture and keeps the last
-valid place; nothing moves until a new gesture begins.
+follows the pointing hand's ray until it is confirmed. A pinch counts when it is **held 0.15 s** on the same
+button, pad or gate (a button fills with gold as it is held); a pinch that turns into a two-hand gesture
+within that time presses nothing. Both hands pinching for 0.15 s begin a manipulation; moving the midpoint
+translates, the distance scales (0.6–2.0 of the placed scale), the turn of the line rotates. Letting go
+keeps the place. A hand that is lost ends the gesture and keeps the last valid place; 0.4 s after nobody
+pinches, one hand may act again. While a panel is the nearer thing under the ray, the pad behind it is not
+picked; a pad before a panel is.
 
-What the simulation does **not** exercise: the IMGUI HUD of the battle (it still takes the real mouse and
-is not drawn into a headset), hand tracking, a real room. Those are AR03 and the device.
+A whole battle by hand: pick a pad (hold the pinch on its marker), its panel, hold on a guard's name,
+*开始潮汐*; when a wave runs, pick a gate, *开启* on the row that is ready; after the wave, hold on a card;
+and so on to the result and *再玩一次*. Every order goes through the rules (`BattleController.Spatial`,
+then `Send`).
 
-Automated: PlayMode test `SpatialSimulation_TheSceneStartsTheGameOnAHeadAndHands_…`; the controller's
-behaviour (placing, translate, scale, turn, loss, return, mutual exclusion, picking pads and gates after
-a transform, orders, head tracking lost) in the EditMode tests of `SpatialBattlefieldTests`.
+What the simulation does **not** exercise: hand tracking, a real room, what a scaled XR rig does on a device.
+Those are the device's.
+
+Automated: PlayMode tests `XRSimulationPlayModeTests` (2) and `SpatialPlayModeTests` (4): the scene starts the
+game on a head and hands; the contract of spaces on the real objects (markers on pads and gates at four
+places and scales, the ray hits what the eye sees, the head's pose does not change with the place, the panels
+keep a real size, two hands move the battlefield the same at twice the scale); two hands press nothing and a
+hold dropped by a lost hand presses nothing; the Chinese of the panels can be drawn; **a whole battle played
+by hands alone and started again**. The controller's own behaviour is in the EditMode tests of
+`SpatialBattlefieldTests`. Screenshots on demand: `SpatialScreenshotTests` (explicit; it needs a graphics
+device, so it is run without `-nographics`).
 
 **The pointer simulation of AR01** (the battle on a simulated pointer and buttons, F9/F10 for the hands)
 is kept for its PlayMode test and is started by `BootEntry.StartGame()` with the XRSimulation mode when
@@ -102,7 +118,8 @@ APK (`com.beyondsight.game`), the XR native libraries and the game's data in it.
 
 Measured on the development machine (2026-11-30, commit `6f2686ecdb41…`): a new stage opens and imports the
 game in about 2½ minutes, `prepare` took 3 min 39 s and the build 7 min 46 s; the APK is 85.9 MB with
-0 build errors. What cost runs on the way, for the next script: `tar` on this machine is GNU tar, which
+0 build errors. The device-test candidate of 2026-12-01 (`0.3.0-device-test`, versionCode 2, with the
+interface of AR03) is built the same way with `-Name device-test`; its numbers are in `AR_STATUS.md`. What cost runs on the way, for the next script: `tar` on this machine is GNU tar, which
 reads `E:` in an archive name as a remote host (the script gives it relative paths); a PowerShell string
 that opens with `'` and closes with `"` keeps a whole script from parsing — parse a script with
 `[System.Management.Automation.Language.Parser]::ParseFile` before a long run; and code that is not in the
@@ -167,19 +184,19 @@ No Rokid AR Studio has been connected. What each item rests on in the meantime:
 | 1 | The APK installs and starts | NOT TESTED | APK BUILT: 85.9 MB, commit `6f2686ecdb41…`, 2026-11-30 (see `AR_STATUS.md`) |
 | 2 | Real 6DoF head tracking | NOT TESTED | the head is a made-up pose |
 | 3 | Left and right eye shown correctly | NOT TESTED | — |
-| 4 | The battlefield is placed and can be re-placed | NOT TESTED | SIM VERIFIED |
+| 4 | The battlefield is placed and can be re-placed | NOT TESTED | SIM VERIFIED (also through the panels) |
 | 5 | Hand tracking | NOT TESTED | — |
-| 6 | Pinch confirms | NOT TESTED | SIM VERIFIED (pinch as a state and as edges) |
+| 6 | Pinch confirms | NOT TESTED | SIM VERIFIED (held 0.15 s on a button, a pad or a gate) |
 | 7 | Two hands translate, rotate, scale | NOT TESTED | SIM VERIFIED |
-| 8 | Guards and rifts picked by ray | NOT TESTED | SIM VERIFIED (a pad and a gate by their rules index, after a transform) |
-| 9 | Upgrade chosen | NOT TESTED | AR03 |
-| 10 | A guard taken over | NOT TESTED | AR04 |
-| 11 | Tracking lost and back | NOT TESTED | SIM VERIFIED (a hand, the head; no jump on return) |
-| 12 | Pause, background, resume | NOT TESTED | `XRSessionController` has the states; never ran |
-| 13 | Four waves and the Boss to the end | NOT TESTED | the PC game does; on the device the battle has no interface yet |
+| 8 | Guards and rifts picked by ray | NOT TESTED | SIM VERIFIED (pads and gates picked through the ray in a whole battle) |
+| 9 | Upgrade chosen | NOT TESTED | SIM VERIFIED (a card held by the hand's ray) |
+| 10 | A guard taken over | NOT TESTED | not made: the rules have no command for it (AR04) |
+| 11 | Tracking lost and back | NOT TESTED | SIM VERIFIED (a hand, the head; no jump on return; a lost gesture blocks one hand for 0.4 s at most) |
+| 12 | Pause, background, resume | NOT TESTED | pause and resume SIM VERIFIED through the console; the XR session states never ran |
+| 13 | Four waves and the Boss to the end | NOT TESTED | SIM VERIFIED: a whole battle by hands alone in the simulator |
 | 14 | Audio and where it comes from | NOT TESTED | — |
 | 15 | Frame rate and heat over time | NOT TESTED | AR05 |
-| 16 | Interface readable and comfortable | NOT TESTED | AR03 |
+| 16 | Interface readable and comfortable | NOT TESTED | the panels are drawn in the simulator; their size and place on a device are not judged |
 
 A row becomes DEVICE VERIFIED only by a run on the real device, with the device's serial, its firmware
 and the APK's version written down.

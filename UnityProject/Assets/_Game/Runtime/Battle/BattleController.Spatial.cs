@@ -138,9 +138,9 @@ namespace BeyondSight.Battle
                 snapshot.Guards[i] = new ArGuardInfo
                 {
                     Index = i, Name = g.name, Cost = g.cost, Affordable = s.Crystals >= g.cost,
-                    Text = g.aoeRadius > 0f ? "群攻 · 射程 " + g.range.ToString("0.0")
-                        : g.armorIgnoredFraction > 0f ? "破甲 · 射程 " + g.range.ToString("0.0")
-                        : "减速 " + Mathf.RoundToInt(g.slowFraction * 100f) + "% · 射程 " + g.range.ToString("0.0"),
+                    Text = g.aoeRadius > 0f ? "群攻 射程" + g.range.ToString("0.0")
+                        : g.armorIgnoredFraction > 0f ? "破甲 射程" + g.range.ToString("0.0")
+                        : "减速" + Mathf.RoundToInt(g.slowFraction * 100f) + "% 射程" + g.range.ToString("0.0"),
                 };
             }
             snapshot.Slots = new ArSlotInfo[s.SlotUnlocked.Length];

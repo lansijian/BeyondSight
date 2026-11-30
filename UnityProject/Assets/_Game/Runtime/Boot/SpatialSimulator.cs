@@ -78,6 +78,8 @@ namespace BeyondSight.Boot
             _head = head.localPosition;
             _camera = head.gameObject.AddComponent<Camera>();
             _camera.fieldOfView = Fov;
+            // The game hides its sky on a spatial launch; here a plain room colour stands for the passthrough.
+            _camera.backgroundColor = new Color(0.42f, 0.40f, 0.37f, 1f);
             _camera.nearClipPlane = 0.02f;
             _camera.farClipPlane = 300f;
             _camera.tag = "MainCamera";

@@ -20,9 +20,16 @@ There is no licence file for this repository itself: the project's authors have 
 | `Art/Textures/Rock060/*` | ambientCG `Rock060` 2K-JPG | https://ambientcg.com/a/Rock060 | CC0 1.0 |
 | `Art/Textures/Tiles143/Tiles143_Base.jpg`, `_Normal.jpg`, `_MS.png` | ambientCG `Tiles143` 2K-JPG | https://ambientcg.com/a/Tiles143 | CC0 1.0 |
 | `Art/Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr` | Poly Haven, 2k HDR | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 1.0 |
+| `Resources/Fonts/BSGameSans.otf`, `Resources/Fonts/OFL.txt` | a subset of Noto Sans SC with every character the game's sources use, renamed "BS Game Sans" because it is a modified version (`Tools/py/make_game_font.py`) | https://github.com/notofonts/noto-cjk (Sans) | SIL Open Font License 1.1; the licence text ships beside the font |
 
 Licence texts: ambientCG https://docs.ambientcg.com/license/ - Poly Haven https://polyhaven.com/license -
-CC0 https://creativecommons.org/publicdomain/zero/1.0/ - Quaternius: `ThirdParty/Quaternius_Mech/License.txt`.
+CC0 https://creativecommons.org/publicdomain/zero/1.0/ - Quaternius: `ThirdParty/Quaternius_Mech/License.txt` -
+Noto Sans SC: `UnityProject/Assets/_Game/Resources/Fonts/OFL.txt` (copyright 2014-2020 Adobe, with the terms of the
+SIL Open Font License 1.1).
+
+`UnityProject/Assets/TextMesh Pro/` holds the essential resources of Unity's TextMeshPro package (its settings,
+the default font, its shaders), imported from the package as every project that uses TextMeshPro has them; they
+are Unity's and ship under Unity's terms, as the package does.
 
 The enemy, tower, prop and environment models (`Resources/Models/**/*.fbx`) are the project's own geometry,
 built by the scripts in `Tools/blender/` (`model_chr_*.py`, `model_twr_*.py`, `model_prp_*.py`, `env_*.py`).

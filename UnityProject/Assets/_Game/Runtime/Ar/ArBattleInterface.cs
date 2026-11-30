@@ -72,9 +72,11 @@ namespace BeyondSight.Ar
         double _holdStart = -1.0;
         bool _modalWasOpen;
         Vector3 _modalAt;
+        Vector3 _trayAt;
+        bool _traySet, _trayFollowing;
 
         // console
-        ArButton _start, _pause, _restart;
+        ArButton _start, _pause;
         readonly ArButton[] _card = new ArButton[3];
         TMP_Text _hudWave, _hudCore, _hudCry, _hudRift, _hint;
         Image _coreBar, _riftBar;
@@ -95,7 +97,7 @@ namespace BeyondSight.Ar
         ArButton _skip, _again;
         // placement
         TMP_Text _placeText;
-        ArButton _placeConfirm, _placeAgain, _placeScale, _placeCancel;
+        ArButton _placeConfirm, _placeAgain, _placeScale, _placeCancel, _restart;
 
         void Awake()
         {
@@ -103,7 +105,7 @@ namespace BeyondSight.Ar
             _space = BattlefieldSpace.Current;
             _round = ArSprites.Round();
             ArFont.Get();
-            _console = MakePanel("Console", 60f, 17f);
+            _console = MakePanel("Console", 38f, 9.5f);
             _context = MakePanel("Context", 26f, 15f);
             _rift = MakePanel("Rift", 32f, 15f);
             _modal = MakePanel("Modal", 54f, 22f);
@@ -228,56 +230,76 @@ namespace BeyondSight.Ar
         {
             HeadPoseState head = frame.Head;
             float k = Mathf.Clamp(controller.Space.Scale / Mathf.Max(0.0001f, controller.InitialScale), 0.5f, 2f);
-            float scale = Mathf.Max(0.0001f, controller.Space.Scale);
-            Bounds b = BattlefieldSpace.LocalBounds;
-            // The console: before the battlefield's near edge (the core's side), a little under its floor, tilted to the player.
-            // At the plaza's level (the battlefield's origin height), 4 cm under it and 12 cm before its near edge.
-            Vector3 near = _space.LocalToWorld(new Vector3(0f, -0.04f / scale, b.min.z - 0.12f / scale));
-            _console.Place(near, head, k, 30f);
-            // The rift panel: above the console.
-            _rift.Place(near + Vector3.up * 0.30f * k, head, k, 12f);
-            // The context panel: over the pad that was picked, lifted towards the player.
+            Vector3 forward = head.Rotation * Vector3.forward; forward.y = 0f;
+            forward = forward.sqrMagnitude > 0.001f ? forward.normalized : Vector3.forward;
+            Vector3 right = new Vector3(forward.z, 0f, -forward.x);
+            // The tray: low before the eyes, under the battlefield's near rim, leaning up towards them. It follows the
+            // head with a lag, so that it sits still while the eyes move. (Before the battlefield's near edge it was
+            // hidden by the island's front: the first screenshots, 2026-12-01.)
+            Vector3 trayAt = head.Position + forward * 0.45f + Vector3.down * 0.28f;
+            float follow = 1f - Mathf.Exp(-7f * Mathf.Clamp(Time.unscaledDeltaTime, 0f, 0.1f));
+            if (!_traySet) { _trayAt = trayAt; _traySet = true; _trayFollowing = false; }
+            // The tray stands in the room and stays put while the eyes move; it comes along only when the head has
+            // gone a little way from it, and settles again.
+            float away = (trayAt - _trayAt).magnitude;
+            if (away > 0.14f) _trayFollowing = true;
+            else if (away < 0.03f) _trayFollowing = false;
+            if (_trayFollowing) _trayAt = Vector3.Lerp(_trayAt, trayAt, follow);
+            _console.Place(_trayAt, head, k, 55f);
+            // The context panel: over the pad that was picked, lifted towards the player. The rift panel: over its gate.
+            // The panels by a pad or a gate are as large in the view as at arm's length, up to 2.2 times: a gate on
+            // the far side of the battlefield is a metre and a half away.
             if (_contextTarget.HasValue && _contextTarget.Value.IsPad)
             {
                 Vector3 pad = _space.LocalToWorld(SpatialTarget.Pad(_contextTarget.Value.Index));
                 Vector3 toHead = head.Position - pad; toHead.y = 0f;
                 Vector3 side = toHead.sqrMagnitude > 0.001f ? toHead.normalized : Vector3.back;
-                _context.Place(pad + Vector3.up * 0.15f * k + side * 0.03f, head, k, 15f);
+                Vector3 at = pad + Vector3.up * 0.13f * k + side * 0.03f;
+                _context.Place(at, head, k * Far(head, at), 15f);
             }
-            // The modal panel stands where it opened and turns to the player; the placement orders sit low before the eyes.
+            if (_rift.Visible)
+            {
+                int gate = _riftTarget.HasValue && !_riftTarget.Value.IsPad ? _riftTarget.Value.Index : 0;
+                Vector3 gateAt = _space.LocalToWorld(SpatialTarget.Gate(gate));
+                Vector3 toHead = head.Position - gateAt; toHead.y = 0f;
+                Vector3 side = toHead.sqrMagnitude > 0.001f ? toHead.normalized : Vector3.back;
+                Vector3 at = gateAt + Vector3.up * 0.12f * k + side * 0.04f;
+                _rift.Place(at, head, k * Far(head, at), 10f);
+            }
+            // The modal panel stands where it opened and turns to the player.
             if (_modal.Visible) _modal.Place(_modalAt, head, k, 8f);
-            // The placement orders: centred and low while the battlefield follows the ray (nothing else is shown then);
-            // up and to the right once it is placed, so that they never stand between the eyes and the console.
+            // The placement orders: where the tray will be while the battlefield follows the ray (nothing else is shown
+            // then); up and to the left once it is placed, so that they never stand between the eyes and the tray.
             bool preview = controller.State == PlacementState.PlacementPreview || controller.State == PlacementState.WaitingForTracking
                 || controller.State == PlacementState.TrackingLost;
-            Vector3 forward = head.Rotation * Vector3.forward; forward.y = 0f;
-            forward = forward.sqrMagnitude > 0.001f ? forward.normalized : Vector3.forward;
-            Vector3 right = new Vector3(forward.z, 0f, -forward.x);
-            // Up and to the LEFT once it is placed: the console's orders are at its right end, and the two must not overlap in the view.
-            _placement.Place(preview ? head.Position + forward * 0.7f + Vector3.down * 0.16f
-                : head.Position + forward * 0.75f - right * 0.40f + Vector3.up * 0.12f, head, k, 10f);
+            _placement.Place(preview ? _trayAt : head.Position + forward * 0.75f - right * 0.40f + Vector3.up * 0.12f, head, k, preview ? 52f : 10f);
         }
+
+        /// <summary>How much larger a panel makes itself at a distance, so that it keeps its size in the view: 1 at 90 cm, 2.2 far away.</summary>
+        static float Far(HeadPoseState head, Vector3 at) => Mathf.Clamp(Vector3.Distance(head.Position, at) / 0.9f, 1f, 2.2f);
 
         // ---- the console: GlobalHUD, BuildPalette, BattleControl, the hint ----
 
         void BuildConsole()
         {
+            // The tray, 38 x 9.5 cm, seen from above and in front: the state of the battle on top, the three guard cards
+            // in the middle with the two orders of the battle to their right, and under them the line that says what to
+            // do next. (46 cm wide, its lower half fell out of the view: the screenshots of 2026-12-01.)
             _console.Back(ArTheme.Ink);
-            _hudWave = _console.Text("hudWave", 0.8f, 12.5f, 13f, 2.4f, 1.5f, ArTheme.Paper, TextAlignmentOptions.Left);
-            _hudCore = _console.Text("hudCore", 15f, 12.5f, 12f, 2.4f, 1.5f, ArTheme.Paper, TextAlignmentOptions.Left);
-            _hudCry = _console.Text("hudCry", 28f, 12.5f, 10f, 2.4f, 1.5f, ArTheme.Paper, TextAlignmentOptions.Left);
-            _hudRift = _console.Text("hudRift", 39f, 12.5f, 9f, 2.4f, 1.5f, ArTheme.Paper, TextAlignmentOptions.Left);
-            _coreBar = _console.Bar("coreBar", 15f, 11.9f, 12f, 0.35f, ArTheme.Jade);
-            _riftBar = _console.Bar("riftBar", 39f, 11.9f, 9f, 0.35f, ArTheme.Bronze);
-            _start = _console.Button("start", "开始潮汐", 49.5f, 12.4f, 10f, 2.9f, ArTheme.Bronze, () => _battle.ArBeginWave());
-            _pause = _console.Button("pause", "暂停", 49.5f, 9.2f, 10f, 2.4f, ArTheme.InkLight, () => _battle.ArSetPaused(!Snapshot.Paused));
-            _restart = _console.Button("restart", "重新开始", 49.5f, 6.4f, 10f, 2.4f, ArTheme.InkLight, () => { ClearSelection(); _battle.ArRestart(); });
-            _card[0] = _console.Card("card0", 0.5f);
-            _card[1] = _console.Card("card1", 15.2f);
-            _card[2] = _console.Card("card2", 29.9f);
-            _hint = _console.Text("hint", 0.8f, 0.3f, 58.4f, 3.6f, 1.3f, ArTheme.Jade, TextAlignmentOptions.Left);
-            _console.Line(0f, 11.4f, 60f, 0.1f, ArTheme.BronzeDim);
-            _console.Line(0f, 5.3f, 60f, 0.1f, ArTheme.BronzeDim);
+            _hudWave = _console.Text("hudWave", 0.6f, 7.2f, 8.2f, 2.1f, 1.4f, ArTheme.Paper, TextAlignmentOptions.Left);
+            _hudCore = _console.Text("hudCore", 9.2f, 7.2f, 7.6f, 2.1f, 1.4f, ArTheme.Paper, TextAlignmentOptions.Left);
+            _hudCry = _console.Text("hudCry", 17.2f, 7.2f, 6.6f, 2.1f, 1.4f, ArTheme.Paper, TextAlignmentOptions.Left);
+            _hudRift = _console.Text("hudRift", 24.2f, 7.2f, 6.6f, 2.1f, 1.4f, ArTheme.Paper, TextAlignmentOptions.Left);
+            _coreBar = _console.Bar("coreBar", 9.2f, 6.75f, 7.6f, 0.3f, ArTheme.Jade);
+            _riftBar = _console.Bar("riftBar", 24.2f, 6.75f, 6.6f, 0.3f, ArTheme.Bronze);
+            _start = _console.Button("start", "开始潮汐", 31.4f, 4.85f, 6f, 1.7f, ArTheme.Bronze, () => _battle.ArBeginWave());
+            _pause = _console.Button("pause", "暂停", 31.4f, 3.0f, 6f, 1.7f, ArTheme.InkLight, () => _battle.ArSetPaused(!Snapshot.Paused));
+            _card[0] = _console.Card("card0", 0.6f);
+            _card[1] = _console.Card("card1", 10.5f);
+            _card[2] = _console.Card("card2", 20.4f);
+            _hint = _console.Text("hint", 0.6f, 0.2f, 36.8f, 2.5f, 1.3f, ArTheme.Jade, TextAlignmentOptions.Left);
+            _console.Line(0f, 6.65f, 38f, 0.1f, ArTheme.BronzeDim);
+            _console.Line(0f, 2.75f, 38f, 0.1f, ArTheme.BronzeDim);
         }
 
         void DrawConsole(ArSnapshot s)
@@ -287,10 +309,10 @@ namespace BeyondSight.Ar
                 : s.BossPending ? "决战将至 · " + s.WaveCount + " / " + s.WaveCount
                 : "第 " + Mathf.Max(1, s.Wave) + " / " + s.WaveCount + " 潮" + (s.Phase == RunPhase.Wave ? " · 进行中" : " · 整备");
             _hudCore.text = "界核 " + s.CoreHp;
-            _coreBar.fillAmount = Mathf.Clamp01((float)s.CoreHp / Mathf.Max(1, s.CoreMaxHp));
+            ArFills.SetFill(_coreBar, Mathf.Clamp01((float)s.CoreHp / Mathf.Max(1, s.CoreMaxHp)));
             _hudCry.text = "晶石 " + s.Crystals;
             _hudRift.text = "裂隙 " + s.RiftEnergy + " / " + s.RiftEnergyMax;
-            _riftBar.fillAmount = s.LinkActive ? Mathf.Clamp01(s.LinkLeft / Mathf.Max(0.01f, s.RiftDuration)) : (float)s.RiftEnergy / Mathf.Max(1, s.RiftEnergyMax);
+            ArFills.SetFill(_riftBar, s.LinkActive ? Mathf.Clamp01(s.LinkLeft / Mathf.Max(0.01f, s.RiftDuration)) : (float)s.RiftEnergy / Mathf.Max(1, s.RiftEnergyMax));
             bool prep = s.Phase == RunPhase.Prep;
             _start.Show = prep && !s.Paused;
             _start.SetText(s.BossPending ? "开始决战" : "开始潮汐");
@@ -341,9 +363,9 @@ namespace BeyondSight.Ar
         void BuildContext()
         {
             _context.Back(ArTheme.Ink);
-            _ctxTitle = _context.Text("ctxTitle", 0.6f, 12.3f, 18f, 2.2f, 1.5f, ArTheme.Gold, TextAlignmentOptions.Left);
+            _ctxTitle = _context.Text("ctxTitle", 0.6f, 12.3f, 18f, 2.2f, 1.7f, ArTheme.Gold, TextAlignmentOptions.Left);
             _ctxBar = _context.Bar("ctxBar", 0.6f, 11.7f, 24.8f, 0.3f, ArTheme.Jade);
-            _ctxText = _context.Text("ctxText", 0.6f, 9.0f, 24.8f, 2.4f, 1.25f, ArTheme.Paper, TextAlignmentOptions.Left);
+            _ctxText = _context.Text("ctxText", 0.6f, 9.0f, 24.8f, 2.4f, 1.4f, ArTheme.Paper, TextAlignmentOptions.Left);
             for (int i = 0; i < 3; i++)
             {
                 int type = i;
@@ -374,7 +396,7 @@ namespace BeyondSight.Ar
                 _ctxTitle.text = "塔位 " + (slot + 1) + " · 空位";
                 _ctxText.text = "捏合一张卡片，把守卫部署在这里";
             }
-            _ctxBar.fillAmount = info.Occupied ? info.Hp01 : info.Unlocked ? 1f : 0f;
+            ArFills.SetFill(_ctxBar, info.Occupied ? info.Hp01 : info.Unlocked ? 1f : 0f);
             for (int i = 0; i < 3; i++)
             {
                 ArGuardInfo g = s.Guards[i];
@@ -393,13 +415,13 @@ namespace BeyondSight.Ar
         void BuildRift()
         {
             _rift.Back(ArTheme.Ink);
-            _riftTitle = _rift.Text("riftTitle", 0.6f, 12.3f, 22f, 2.2f, 1.5f, ArTheme.Gold, TextAlignmentOptions.Left);
+            _riftTitle = _rift.Text("riftTitle", 0.6f, 12.3f, 22f, 2.2f, 1.7f, ArTheme.Gold, TextAlignmentOptions.Left);
             for (int i = 0; i < 3; i++)
             {
-                _riftRow[i] = _rift.Text("riftRow" + i, 0.6f, 9.5f - i * 3.5f, 21.2f, 3.1f, 1.3f, ArTheme.Paper, TextAlignmentOptions.Left);
+                _riftRow[i] = _rift.Text("riftRow" + i, 0.6f, 9.5f - i * 3.5f, 21.2f, 3.1f, 1.45f, ArTheme.Paper, TextAlignmentOptions.Left);
                 _riftGo[i] = _rift.Button("riftGo" + i, "开启", 22.2f, 9.8f - i * 3.5f, 9.2f, 2.6f, ArTheme.Bronze, OpenRift(i));
             }
-            _riftText = _rift.Text("riftText", 0.6f, 0.2f, 30.8f, 2.4f, 1.1f, ArTheme.Jade, TextAlignmentOptions.Left);
+            _riftText = _rift.Text("riftText", 0.6f, 0.2f, 30.8f, 2.4f, 1.25f, ArTheme.Jade, TextAlignmentOptions.Left);
             _riftCancel = _rift.Button("riftCancel", "收起", 23f, 12.1f, 8.4f, 2.7f, ArTheme.InkLight, CloseRift);
         }
 
@@ -426,13 +448,13 @@ namespace BeyondSight.Ar
         void BuildModal()
         {
             _modal.Back(ArTheme.Ink);
-            _modalTitle = _modal.Text("modalTitle", 0.6f, 18.6f, 52.8f, 2.6f, 1.7f, ArTheme.Gold, TextAlignmentOptions.Left);
-            _modalText = _modal.Text("modalText", 0.6f, 15.9f, 52.8f, 2.4f, 1.3f, ArTheme.Paper, TextAlignmentOptions.Left);
+            _modalTitle = _modal.Text("modalTitle", 0.6f, 18.6f, 52.8f, 2.6f, 1.9f, ArTheme.Gold, TextAlignmentOptions.Left);
+            _modalText = _modal.Text("modalText", 0.6f, 15.9f, 52.8f, 2.4f, 1.5f, ArTheme.Paper, TextAlignmentOptions.Left);
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
                 _choose[i] = _modal.Button("choose" + i, " ", 0.6f + i * 17.6f, 4.4f, 17f, 10.8f, ArTheme.InkLight, () => Choose(index));
-                _chooseText[i] = _modal.Text("chooseText" + i, 1.2f + i * 17.6f, 4.8f, 15.8f, 10f, 1.2f, ArTheme.Paper, TextAlignmentOptions.TopLeft);
+                _chooseText[i] = _modal.Text("chooseText" + i, 1.2f + i * 17.6f, 4.8f, 15.8f, 10f, 1.4f, ArTheme.Paper, TextAlignmentOptions.TopLeft);
             }
             _skip = _modal.Button("skip", "跳过强化", 0.6f, 0.6f, 16f, 3.2f, ArTheme.InkLight, () => _battle.ArSkipUpgrade());
             _again = _modal.Button("again", "再玩一次", 19f, 0.6f, 34.4f, 3.2f, ArTheme.Bronze, () => { ClearSelection(); _battle.ArRestart(); });
@@ -466,11 +488,12 @@ namespace BeyondSight.Ar
         void BuildPlacement()
         {
             _placement.Back(ArTheme.Ink);
-            _placeText = _placement.Text("placeText", 0.6f, 3.6f, 51f, 3.0f, 1.3f, ArTheme.Paper, TextAlignmentOptions.Left);
+            _placeText = _placement.Text("placeText", 0.6f, 3.6f, 51f, 3.0f, 1.55f, ArTheme.Paper, TextAlignmentOptions.Left);
             _placeConfirm = _placement.Button("placeConfirm", "确认放置", 0.6f, 0.4f, 12f, 2.8f, ArTheme.Bronze, () => Controller.Confirm());
-            _placeAgain = _placement.Button("placeAgain", "重新放置", 13.4f, 0.4f, 12f, 2.8f, ArTheme.InkLight, () => { ClearSelection(); Controller.Replace(); });
-            _placeScale = _placement.Button("placeScale", "恢复尺度", 26.2f, 0.4f, 12f, 2.8f, ArTheme.InkLight, () => Controller.ResetScale());
-            _placeCancel = _placement.Button("placeCancel", "收起", 39f, 0.4f, 12.4f, 2.8f, ArTheme.InkLight, () => _placementHidden = true);
+            _placeAgain = _placement.Button("placeAgain", "重新放置", 0.6f, 0.4f, 11.8f, 2.8f, ArTheme.InkLight, () => { ClearSelection(); Controller.Replace(); });
+            _placeScale = _placement.Button("placeScale", "恢复尺度", 13.0f, 0.4f, 11.8f, 2.8f, ArTheme.InkLight, () => Controller.ResetScale());
+            _restart = _placement.Button("restart", "重新开始", 25.4f, 0.4f, 12.6f, 2.8f, ArTheme.InkLight, () => { ClearSelection(); _battle.ArRestart(); });
+            _placeCancel = _placement.Button("placeCancel", "收起", 39.0f, 0.4f, 12.4f, 2.8f, ArTheme.InkLight, () => _placementHidden = true);
         }
 
         void DrawPlacement(ArSnapshot s, SpatialBattlefieldController controller, bool headTracked)
@@ -483,6 +506,7 @@ namespace BeyondSight.Ar
             _placeConfirm.Show = preview;
             _placeAgain.Show = !preview;
             _placeScale.Show = !preview;
+            _restart.Show = !preview;
             _placeCancel.Show = !preview;
         }
 
