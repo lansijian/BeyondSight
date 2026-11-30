@@ -8,7 +8,7 @@ param(
   [int]$LogcatLines = 500,                                # logcat: how many lines at most
   [string]$LogcatFile = ''                                # logcat: where to write (default: beside the APK)
 )
-# Puts an APK on Rokid AR Studio and reads what the device says (AR02, 2026-12-01; the full list of what to check
+# Puts an APK on Rokid AR Studio and reads what the device says (AR02, 2026-11-30; the full list of what to check
 # on the device is AR06). One device at a time, named by serial when several are attached; with no device it
 # says NOT TESTED once and stops (it does not wait or scan again).
 #   powershell -NoProfile -ExecutionPolicy Bypass -File Tools\xr\install_rokid.ps1 -Action check

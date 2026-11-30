@@ -1,4 +1,4 @@
-// The numbers of the spatial game (AR02, 2026-12-01), in one place. Metres and seconds are those of XR
+// The numbers of the spatial game (AR02, 2026-11-30), in one place. Metres and seconds are those of XR
 // space (the room) unless a name says otherwise.
 using UnityEngine;
 

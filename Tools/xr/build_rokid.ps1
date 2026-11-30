@@ -5,7 +5,7 @@ param(
   [int]$TimeoutMinutes = 45,
   [switch]$Dev                                          # a development build (the simulator proxies and the overlay)
 )
-# Builds the Rokid XR APK of the game from a staged workspace (AR02, 2026-12-01), in two Unity runs:
+# Builds the Rokid XR APK of the game from a staged workspace (AR02, 2026-11-30), in two Unity runs:
 #   1. the adapter's XRStageSetup.Prepare  (Android settings, OpenXR loader and Rokid features, the XR launch scene)
 #   2. the adapter's XRStageSetup.BuildApk
 # and accepts the result only on evidence: the APK and its BUILD_INFO written by this run, no compile error, no
@@ -14,6 +14,7 @@ param(
 # Exit codes: 0 APK BUILT and checked; 1 a step failed or a check did not pass. Never kills Unity: on a timeout the
 # process is named and left for a person to look at.
 $ErrorActionPreference = 'Continue'
+if (-not (Test-Path -LiteralPath $Stage)) { "REFUSED: there is no stage at $Stage (Tools\xr\prepare_xr_stage.ps1 makes one)"; exit 1 }
 $Stage = (Resolve-Path -LiteralPath $Stage).Path
 $mark = Join-Path $Stage '.xr-stage.json'
 if (-not (Test-Path -LiteralPath $mark)) { "REFUSED: $Stage is not a managed stage (no .xr-stage.json)"; exit 1 }

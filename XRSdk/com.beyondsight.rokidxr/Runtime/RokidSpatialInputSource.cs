@@ -1,4 +1,4 @@
-// The Rokid UXR SDK as a spatial input source (AR02, 2026-12-01): the head and each hand on its own.
+// The Rokid UXR SDK as a spatial input source (AR02, 2026-11-30): the head and each hand on its own.
 //
 // Written against com.rokid.xr.unity@3.0.3's own source and compiled with it; never run on a device:
 // STATIC VERIFIED only. What is known of the space of the SDK's hand data is kept as a fact here:

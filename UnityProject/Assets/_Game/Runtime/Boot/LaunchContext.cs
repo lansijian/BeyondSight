@@ -1,4 +1,4 @@
-// What a launch hands to the game before the game is made (AR02, 2026-12-01).
+// What a launch hands to the game before the game is made (AR02, 2026-11-30).
 //
 // BootEntry.StartGame() makes the game; what the game needs from outside is written here first. On the PC
 // nothing is written and everything is as it was. The XR boot of the adapter (XRSdk/) and the simulator of

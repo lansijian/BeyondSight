@@ -1,4 +1,4 @@
-// The gesture state machine of the spatial game (AR02, 2026-12-01). Pure C#: the simulator of the Editor
+// The gesture state machine of the spatial game (AR02, 2026-11-30). Pure C#: the simulator of the Editor
 // and the Rokid source feed it the same SpatialInputFrame, and the tests feed it made-up frames.
 //
 //   Idle  →  SingleHandPointing  →  SingleHandSelect  →  …

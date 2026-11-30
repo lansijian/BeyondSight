@@ -1,4 +1,4 @@
-// The spatial simulator (AR02, 2026-12-01): Editor and development builds only.
+// The spatial simulator (AR02, 2026-11-30): Editor and development builds only.
 //
 // Plays the AR game on the PC with a made-up head and two made-up hands. It writes the same
 // ISpatialInputSource the Rokid source writes, and the game is started exactly as the Rokid boot starts it:

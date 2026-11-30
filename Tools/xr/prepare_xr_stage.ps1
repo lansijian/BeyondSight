@@ -5,7 +5,7 @@ param(
   [string]$RokidSdk = '3.0.3',                        # com.rokid.xr.unity and com.rokid.openxr, the versions verified in AR01
   [string]$InputSystem = '1.8.1'                      # what com.rokid.openxr 3.0.3 asks for (the PC game keeps 1.7.0)
 )
-# Makes the Android XR build workspace from a commit (AR02, 2026-12-01): a plain export of the repository at that
+# Makes the Android XR build workspace from a commit (AR02, 2026-11-30): a plain export of the repository at that
 # commit, with the XR manifest written over the game's. It is not a second copy of the game to edit: nothing in it
 # is to be changed by hand, and it is made again for every build. The PC game's own manifest is not touched.
 #

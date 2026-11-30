@@ -1,4 +1,4 @@
-// Starts, pauses and stops the XR runtime of a device build (AR02, 2026-12-01).
+// Starts, pauses and stops the XR runtime of a device build (AR02, 2026-11-30).
 //
 // One owner of the loader, decided here once: when "Initialize XR on Startup" is on in XR Plug-in
 // Management (what the SDK's own rig expects), that is the owner and this class only watches and reports;

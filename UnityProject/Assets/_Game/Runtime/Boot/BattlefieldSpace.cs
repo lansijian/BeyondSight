@@ -1,4 +1,4 @@
-// The battlefield's place in the room (AR02, 2026-12-01).
+// The battlefield's place in the room (AR02, 2026-11-30).
 //
 // Three spaces:
 //   Rules space    where the rules core thinks (logic units; WorldMap.S = 1.6 metres a unit)

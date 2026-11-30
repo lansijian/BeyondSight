@@ -1,4 +1,4 @@
-// The XR build's editor entry (AR02, 2026-12-01). Lives in the adapter package, so it exists only in a project
+// The XR build's editor entry (AR02, 2026-11-30). Lives in the adapter package, so it exists only in a project
 // that has the Rokid SDK: the staged Android XR workspace (Tools\xr\prepare_xr_stage.ps1), never the PC game.
 //
 //   Prepare   the Android settings the SDK asks for, the XR settings with the OpenXR loader and the Rokid

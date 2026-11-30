@@ -1,4 +1,4 @@
-// The entry of the Rokid device build (AR02, 2026-12-01): the one object of the XR launch scene.
+// The entry of the Rokid device build (AR02, 2026-11-30): the one object of the XR launch scene.
 //
 // What it does, in order, before the game is made:
 //   AppRoot

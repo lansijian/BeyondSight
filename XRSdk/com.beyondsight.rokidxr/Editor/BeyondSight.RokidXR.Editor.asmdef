@@ -5,6 +5,7 @@
     "BeyondSight.Input",
     "BeyondSight.RokidXR",
     "BeyondSight.Runtime",
+    "Unity.XR.Management",
     "Unity.XR.Management.Editor",
     "Unity.XR.OpenXR"
   ],

@@ -1,4 +1,4 @@
-// Placing the battlefield in the room and moving it with two hands (AR02, 2026-12-01). Pure C#: it takes a
+// Placing the battlefield in the room and moving it with two hands (AR02, 2026-11-30). Pure C#: it takes a
 // SpatialInputFrame a frame and writes BattlefieldSpace. The simulator of the Editor, the tests and the
 // Rokid source all come through here; there is no second way to move the battlefield.
 //

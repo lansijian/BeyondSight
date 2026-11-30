@@ -1,4 +1,4 @@
-// Spatial input (AR02, 2026-12-01): the contract every device-independent part of the AR game reads.
+// Spatial input (AR02, 2026-11-30): the contract every device-independent part of the AR game reads.
 //
 // IBattleInputSource stays what it was: the PC interaction's compatibility layer (a pointer and buttons).
 // This file is the contract for hands and head, each hand on its own. Nothing in it knows a device: the
