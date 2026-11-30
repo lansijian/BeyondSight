@@ -1,12 +1,16 @@
 // The entry of the Rokid device build (AR02, 2026-11-30): the one object of the XR launch scene.
 //
 // What it does, in order, before the game is made:
-//   AppRoot
+//   AppRoot                          the application root, at the scene's origin (the battle frame)
 //   └─ SpatialAnchorRoot            where the battlefield is anchored in the room (this session only)
-//      └─ XrRigPlacement             moved by BattlefieldSpace: the inverse of the battlefield's transform
+//      └─ XrRigPlacement             the rig's parent: moved by BattlefieldSpace to the INVERSE of the battlefield's
+//         │                          transform. Its local space is the room in real metres (tracking space):
+//         │                          everything read from the scene is brought to it, everything with a size in
+//         │                          real metres is a child of it (BattlefieldSpace, the contract).
 //         └─ RKCameraRig              the official rig of the SDK (its camera, its listener, its tracking)
 //   GesEventInput                    the SDK's gesture module, started with its own Initialize
-//   RokidSpatialInputSource          head and hands as ISpatialInputSource, bound through LaunchContext
+//   RokidSpatialInputSource          head and hands as ISpatialInputSource, in the room's metres, bound through
+//                                    LaunchContext
 //   XRSessionController              started (or left to XR Management when that starts the loader itself)
 // and then BootEntry.StartGame(): the whole game, seen through the rig's camera.
 //
@@ -62,9 +66,9 @@ namespace BeyondSight.XR
             else Debug.LogError("[XR] FAILED: the SDK's gesture input prefab was not found (Prefabs/RKInput/GesEventInput)");
 
             bool android = Application.platform == RuntimePlatform.Android;
-            // The SDK's hand data is taken as what it is in this build: world positions of the running game,
-            // brought to the application root's space. That is the unconfirmed part (RokidSpatialInputSource).
-            Source = new RokidSpatialInputSource(ges, appRoot, camera != null ? camera.transform : null, null, android);
+            // The SDK's poses are scene coordinates; the source brings them to the room through the rig's parent.
+            // That the SDK's hand data are scene coordinates is the unconfirmed part (RokidSpatialInputSource).
+            Source = new RokidSpatialInputSource(ges, rigPlacement, camera != null ? camera.transform : null, null, android);
             Session = new XRSessionController();
             bool started = Session.Start();
             LaunchContext.Bind(camera, rigPlacement, appRoot, Source, "XR session " + Session.Describe());

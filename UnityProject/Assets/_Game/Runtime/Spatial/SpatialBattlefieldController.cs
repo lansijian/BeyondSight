@@ -106,9 +106,27 @@ namespace BeyondSight.Spatial
         /// <summary>The pad or gate the active hand's ray is on, in this frame.</summary>
         public SpatialTarget? Hover { get; private set; }
 
+        /// <summary>How far along the ray (in real metres) the hovered pad or gate stands; infinite when none does.</summary>
+        public float HoverDistance => Hover.HasValue ? _hoverDistance * _space.Scale : float.PositiveInfinity;
+        float _hoverDistance;
+
         public event Action<SpatialTarget> Selected;
 
+        /// <summary>Two hands have taken the battlefield: what was selected is to be let go.</summary>
+        public event Action ManipulationBegun;
+
+        /// <summary>How far the hold towards a single-hand pick has come, 0 to 1.</summary>
+        public float PickHold01 => _pick.Active && !_pick.Fired ? Mathf.Clamp01((float)((_pick.Time - _pick.Since) / Mathf.Max(0.01f, _config.PickConfirmSeconds))) : 0f;
+
+        // A pinch counts when it has been held for PickConfirmSeconds on the same thing: a pinch that turns into a
+        // two-hand gesture within that time (the gesture's own confirm) picks nothing and confirms no placement.
+        struct Hold { public bool Active, Fired; public double Since, Time; }
+        Hold _pick, _previewHold;
+
         public event Action<PlacementState> StateChanged;
+
+        /// <summary>How long a pinch is held before the interface takes it as a confirm: the same time two hands take.</summary>
+        public float ConfirmSeconds => _config.ConfirmSeconds;
 
         /// <summary>Set by the panel for one frame when a pinch was used on a button: it does not also confirm a placement or pick a target.</summary>
         public bool PinchConsumed { get; set; }
@@ -177,7 +195,7 @@ namespace BeyondSight.Spatial
                     StepPlaced(frame, now);
                     break;
             }
-            UpdateHover(frame);
+            UpdateHover(frame, now);
             PinchConsumed = false;
         }
 
@@ -212,7 +230,9 @@ namespace BeyondSight.Spatial
             Gesture.Step(frame, now);
             HandState hand = frame.Hand(Gesture.ActiveHand);
             float planeY = frame.Head.Position.y - _config.PlacementPlaneBelowEyes;
-            if (hand.Tracked && hand.RayValid)
+            // A ray the interface takes (it is on a panel, and the panel is the nearer) does not steer the preview:
+            // reaching for 确认放置 must not drag the battlefield under the panel (2026-12-01).
+            if (!PinchConsumed && hand.Tracked && hand.RayValid)
             {
                 Ray ray = hand.AimPose.ToRay();
                 if (ray.direction.y < -0.05f)
@@ -230,7 +250,15 @@ namespace BeyondSight.Spatial
                 }
             }
             _space.Set(PreviewPosition, PreviewRotation, InitialScale);
-            if (!PinchConsumed && hand.Tracked && hand.PinchDown) Confirm();
+            // Confirming the place: the pinch held for PickConfirmSeconds while the hand keeps pointing.
+            bool holding = !PinchConsumed && hand.Tracked && hand.Pinching && !frame.BothPinching && !Gesture.BlocksSingleHand;
+            if (holding)
+            {
+                if (!_previewHold.Active) _previewHold = new Hold { Active = true, Since = now };
+                _previewHold.Time = now;
+                if (!_previewHold.Fired && now - _previewHold.Since >= _config.PickConfirmSeconds) { _previewHold.Fired = true; Confirm(); }
+            }
+            else _previewHold = default;
         }
 
         // ---- placed: two hands ----
@@ -240,6 +268,7 @@ namespace BeyondSight.Spatial
             Gesture.Step(frame, now);
             if (Gesture.State == GestureState.DualHandManipulation)
             {
+                if (State != PlacementState.Manipulating) ManipulationBegun?.Invoke();
                 ApplyManipulation();
                 Set(PlacementState.Manipulating);
             }
@@ -307,26 +336,34 @@ namespace BeyondSight.Spatial
 
         // ---- picking ----
 
-        void UpdateHover(SpatialInputFrame frame)
+        void UpdateHover(SpatialInputFrame frame, double now)
         {
             Hover = null;
             // While two hands are at work a single hand picks nothing.
-            if (Gesture.BlocksSingleHand || State == PlacementState.PlacementPreview || State == PlacementState.TrackingLost) return;
+            if (Gesture.BlocksSingleHand || State == PlacementState.PlacementPreview || State == PlacementState.TrackingLost) { _pick = default; return; }
             HandState hand = frame.Hand(Gesture.ActiveHand);
-            if (!hand.Tracked || !hand.RayValid) return;   // no ray: no hit, and no old one kept
+            if (!hand.Tracked || !hand.RayValid) { _pick = default; return; }   // no ray: no hit, and no old one kept
 
             Ray ray = _space.WorldToLocalRay(hand.AimPose.ToRay());
             float radius = _config.PickRadiusMetres / Mathf.Max(0.01f, _space.Scale);
             float best = float.MaxValue;
+            float bestT = 0f;
             SpatialTarget hit = default;
-            for (int i = 0; i < SpatialTarget.PadCount; i++) Consider(true, i, ray, radius, ref best, ref hit);
-            for (int i = 0; i < SpatialTarget.GateCount; i++) Consider(false, i, ray, radius, ref best, ref hit);
-            if (best == float.MaxValue) return;
+            for (int i = 0; i < SpatialTarget.PadCount; i++) Consider(true, i, ray, radius, ref best, ref hit, ref bestT);
+            for (int i = 0; i < SpatialTarget.GateCount; i++) Consider(false, i, ray, radius, ref best, ref hit, ref bestT);
+            if (best == float.MaxValue) { _pick = default; return; }
             Hover = hit;
-            if (!PinchConsumed && hand.PinchDown) Selected?.Invoke(hit);
+            _hoverDistance = bestT;
+            // The pick is a pinch held on the same target for PickConfirmSeconds; a pinch the interface takes is nothing here.
+            if (!hand.Pinching || PinchConsumed || frame.BothPinching) { _pick = default; return; }
+            if (!_pick.Active || !_pickTargetSet || _pickTarget.IsPad != hit.IsPad || _pickTarget.Index != hit.Index) { _pick = new Hold { Active = true, Since = now }; _pickTarget = hit; _pickTargetSet = true; }
+            _pick.Time = now;
+            if (!_pick.Fired && now - _pick.Since >= _config.PickConfirmSeconds) { _pick.Fired = true; Selected?.Invoke(hit); }
         }
+        SpatialTarget _pickTarget;
+        bool _pickTargetSet;
 
-        void Consider(bool isPad, int index, Ray ray, float radius, ref float best, ref SpatialTarget hit)
+        void Consider(bool isPad, int index, Ray ray, float radius, ref float best, ref SpatialTarget hit, ref float bestT)
         {
             Vector3 p = isPad ? SpatialTarget.Pad(index) : SpatialTarget.Gate(index);
             Vector3 along = p - ray.origin;
@@ -335,6 +372,7 @@ namespace BeyondSight.Spatial
             float d = (along - ray.direction * t).magnitude;
             if (d > radius || d >= best) return;
             best = d;
+            bestT = t;
             hit = new SpatialTarget { IsPad = isPad, Index = index };
         }
 

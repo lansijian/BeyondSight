@@ -1,4 +1,4 @@
-// The spatial game without a device (AR02): the space, the input contract, and the controller that places
+﻿// The spatial game without a device (AR02): the space, the input contract, and the controller that places
 // and moves the battlefield, each fed made-up frames. These say how the code behaves, not what Rokid
 // AR Studio does.
 using System.Collections.Generic;
@@ -23,7 +23,7 @@ namespace BeyondSight.Tests
         [TestCase(0.5f, 0.9f, 1f, 179f, 0.021f)]
         public void RulesToWorldToRules_RoundTrips_UnderTranslationTurnAndScale(float x, float y, float z, float yaw, float scale)
         {
-            var space = new BattlefieldSpace(null, null);
+            var space = new BattlefieldSpace(null);
             space.Set(new Vector3(x, y, z), Quaternion.Euler(0f, yaw, 0f), scale);
             foreach (Vector3 r in RulesPoints)
                 Assert.That(Vector3.Distance(space.WorldToRules(space.RulesToWorld(r)), r), Is.LessThan(0.002f), "rules point " + r);
@@ -33,7 +33,7 @@ namespace BeyondSight.Tests
         [Test]
         public void EachPartOfTheTransform_DoesItsOwnThing()
         {
-            var space = new BattlefieldSpace(null, null);
+            var space = new BattlefieldSpace(null);
             space.SetIdentity();
             Assert.That(space.RulesToWorld(new Vector3(2f, 1f, 3f)), Is.EqualTo(new Vector3(3.2f, 1f, 4.8f)), "identity: rules x 1.6 metres a unit, y as is");
 
@@ -57,7 +57,7 @@ namespace BeyondSight.Tests
         {
             Assert.That(SpatialTarget.PadCount, Is.EqualTo(7));
             Assert.That(SpatialTarget.GateCount, Is.EqualTo(6));
-            var space = new BattlefieldSpace(null, null);
+            var space = new BattlefieldSpace(null);
             space.Set(new Vector3(0.3f, 0.9f, 0.8f), Quaternion.Euler(0f, 40f, 0f), 0.03f);
             for (int i = 0; i < SpatialTarget.PadCount; i++)
             {
@@ -79,7 +79,7 @@ namespace BeyondSight.Tests
             var rig = new GameObject("rig");
             try
             {
-                var space = new BattlefieldSpace(rig.transform, null);
+                var space = new BattlefieldSpace(rig.transform);
                 space.Set(new Vector3(0.4f, 0.8f, 1.2f), Quaternion.Euler(0f, 30f, 0f), 0.05f);
                 // A head at h in XR space stands, in the battlefield's own space, at the inverse of the transform.
                 Vector3 head = new Vector3(0.2f, 1.6f, -0.5f);
@@ -227,7 +227,7 @@ namespace BeyondSight.Tests
         {
             _picked.Clear();   // NUnit keeps one fixture instance for all its tests: what an earlier test picked stays otherwise
             var config = new SpatialConfig { ConfirmSeconds = 0.1f, LowPassPerSecond = 400f, InitialWidthMetres = 0.9f };
-            var space = new BattlefieldSpace(null, null).Install();
+            var space = new BattlefieldSpace(null).Install();
             _source = new SimulatedSpatialInputSource();
             _c = new SpatialBattlefieldController(space, config, _source);
             _c.Selected += t => _picked.Add(t);
@@ -290,8 +290,10 @@ namespace BeyondSight.Tests
             Hand(Handedness.Right, new Vector3(0.15f, 1.2f, 0.8f), false);
             Step(0.016);
             Assert.That(Vector3.Distance(_c.Space.Position, before), Is.GreaterThan(0.05f), "the preview moved to where the ray meets the plane");
-            Hand(Handedness.Right, new Vector3(0.15f, 1.2f, 0.8f), true);   // a pinch on the ray confirms
-            Step(0.016);
+            Hand(Handedness.Right, new Vector3(0.15f, 1.2f, 0.8f), true);   // a pinch on the ray, held…
+            Step(0.05f);
+            Assert.That(_c.State, Is.EqualTo(PlacementState.PlacementPreview), "not yet: the pinch is held for a moment before it confirms");
+            Step(0.2f);
             Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
         }
 
@@ -401,11 +403,23 @@ namespace BeyondSight.Tests
             Step(0.016);
             Assert.That(_c.Hover.HasValue && _c.Hover.Value.IsPad && _c.Hover.Value.Index == 4, Is.True, "pad 4 hovered");
             _source.Buffer.SetPinching(Handedness.Right, true);
-            Step(0.016);
+            Step(0.05f);
+            Assert.That(_picked.Count, Is.EqualTo(0), "a pinch is a pick only when it is held: a pinch that begins a two-hand gesture picks nothing");
+            Step(0.05f);
+            Assert.That(_c.PickHold01, Is.GreaterThan(0.3f).And.LessThan(0.8f), "and the hold shows how far it has come");
+            Step(0.2f);
             Assert.That(_picked.Count, Is.EqualTo(1));
             Assert.That(_picked[0].IsPad && _picked[0].Index == 4, Is.True);
+            Step(0.2f);
+            Assert.That(_picked.Count, Is.EqualTo(1), "a pinch held on keeps being one pick");
             _source.Buffer.SetPinching(Handedness.Right, false);
             Step(0.016);
+            // A pinch let go at once: no pick.
+            _source.Buffer.SetPinching(Handedness.Right, true);
+            Step(0.05f);
+            _source.Buffer.SetPinching(Handedness.Right, false);
+            Step(0.2f);
+            Assert.That(_picked.Count, Is.EqualTo(1), "a pinch too short picks nothing");
 
             Aim(_c.Space.LocalToWorld(SpatialTarget.Gate(3)));
             Step(0.016);

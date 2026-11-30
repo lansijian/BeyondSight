@@ -1,22 +1,29 @@
-// The Rokid UXR SDK as a spatial input source (AR02, 2026-11-30): the head and each hand on its own.
+// The Rokid UXR SDK as a spatial input source (AR02; contract of spaces AR03, 2026-11-30): the head and each
+// hand on its own.
 //
 // Written against com.rokid.xr.unity@3.0.3's own source and compiled with it; never run on a device:
-// STATIC VERIFIED only. What is known of the space of the SDK's hand data is kept as a fact here:
+// STATIC VERIFIED only. The contract it obeys is the one at the head of the game's BattlefieldSpace:
+//
+//   The SDK gives poses in Unity scene coordinates. In the XR build the scene is the battle frame, and the
+//   XR rig stands at the INVERSE of the battlefield's transform, so a scene pose is not the pose in the
+//   room. Everything this source reads goes through ToTracking — the rig's parent, InverseTransformPoint —
+//   before it is written: what comes out is the head's and the hands' pose in real metres whatever the
+//   battlefield's place and scale are at the moment. (In AR02 the head was read in scene coordinates and
+//   taken for the room's: it moved whenever the battlefield moved.)
 //
 //   Hand joints and the hand's root come as GestureBean.skeletons / position through GesEventInput.OnProcessGesData.
 //   No line of the 3.0.3 source names their space, but the SDK's own ray code (GesImplementation → HandRayPose)
 //   passes them on untransformed and subtracts a shoulder placed by mainCamera.transform.TransformPoint: the SDK
-//   itself reads them as world positions of the running scene. They are NOT measured on a device.
-//   This source takes them through a function the boot hands in (jointToXr), which is where that reading
-//   is corrected if a device shows another space; the default keeps them as they come.
+//   itself reads them as scene coordinates. They are NOT measured on a device. This source takes them through
+//   a function the boot hands in (jointToXr), which is where that reading is corrected if a device shows
+//   another space; the default brings scene coordinates to tracking space like everything else.
 //
-//   The hand's ray comes from GesEventInput.GetRayPose(hand).RayPose. That pose is made by the SDK's
-//   HandRayPose relative to the main camera's transform, so it is a world pose: it is taken to XR space
-//   through the application root. When the SDK gives no ray, or the hand is not tracked, RayValid is false:
-//   a reader clears its hit and keeps no old one.
+//   The hand's ray comes from GesEventInput.GetRayPose(hand).RayPose, a scene pose made by the SDK's
+//   HandRayPose relative to the main camera's transform. When the SDK gives no ray, or the hand is not
+//   tracked, RayValid is false: a reader clears its hit and keeps no old one.
 //
-//   The head is the XR rig's camera, read every frame in the space of the application root: whatever moves
-//   that camera on the device (the official RKCameraRig), its pose is the head's.
+//   The head is the XR rig's camera, read every frame. Whatever moves that camera on the device (the
+//   official RKCameraRig), its pose in the room is the head's — read from the scene, brought to the room.
 //
 //   XRHandSubsystem (XR Hands, which the SDK's aim feature reads) was looked at and not used: its joints
 //   and the SDK's would be two spaces mixed in one hand. One source a hand, until measured on a device.
@@ -30,7 +37,7 @@ namespace BeyondSight.XR
     {
         readonly SpatialInputBuffer _buffer;
         readonly GesEventInput _ges;
-        readonly Transform _appRoot;
+        readonly Transform _trackingRoot;
         readonly Transform _head;
         readonly Func<Vector3, Vector3> _jointToXr;
         readonly bool _headTrackedOnThisPlatform;
@@ -39,17 +46,17 @@ namespace BeyondSight.XR
         public bool IsSimulated => false;
 
         /// <summary>
-        /// ges: the SDK's gesture input (its module must be initialised); appRoot: the space positions are
-        /// given in; head: what stands for the head (the XR camera); jointToXr: from the SDK's hand data to
-        /// appRoot space, see the head of this file.
+        /// ges: the SDK's gesture input (its module must be initialised); trackingRoot: the XR rig's parent,
+        /// whose local space is the room in real metres (LaunchContext.RigPlacement); head: what stands for
+        /// the head (the XR camera); jointToXr: from the SDK's hand data to the room, see the head of this file.
         /// </summary>
-        public RokidSpatialInputSource(GesEventInput ges, Transform appRoot, Transform head, Func<Vector3, Vector3> jointToXr, bool headTrackedOnThisPlatform)
+        public RokidSpatialInputSource(GesEventInput ges, Transform trackingRoot, Transform head, Func<Vector3, Vector3> jointToXr, bool headTrackedOnThisPlatform)
         {
             _buffer = new SpatialInputBuffer(Name, false, PinchThresholds.Default);
             _ges = ges;
-            _appRoot = appRoot;
+            _trackingRoot = trackingRoot;
             _head = head;
-            _jointToXr = jointToXr ?? (v => v);
+            _jointToXr = jointToXr ?? ToTracking;
             _headTrackedOnThisPlatform = headTrackedOnThisPlatform;
             if (_ges != null)
             {
@@ -77,6 +84,12 @@ namespace BeyondSight.XR
         }
 
         static HandType Of(Handedness hand) => hand == Handedness.Left ? HandType.LeftHand : HandType.RightHand;
+
+        // ---- scene coordinates to the room ----
+
+        Vector3 ToTracking(Vector3 scene) => _trackingRoot != null ? _trackingRoot.InverseTransformPoint(scene) : scene;
+
+        Quaternion ToTracking(Quaternion scene) => _trackingRoot != null ? Quaternion.Inverse(_trackingRoot.rotation) * scene : scene;
 
         void OnTracked(HandType hand)
         {
@@ -121,10 +134,8 @@ namespace BeyondSight.XR
 
         void ReadHead(double now)
         {
-            if (_head == null || _appRoot == null) return;
-            Vector3 position = _appRoot.InverseTransformPoint(_head.position);
-            Quaternion rotation = Quaternion.Inverse(_appRoot.rotation) * _head.rotation;
-            _buffer.SetHead(position, rotation, now);
+            if (_head == null || _trackingRoot == null) return;
+            _buffer.SetHead(ToTracking(_head.position), ToTracking(_head.rotation), now);
             if (_headTrackedOnThisPlatform) _buffer.SetHeadTracking(HeadTracking());
         }
 
@@ -169,10 +180,8 @@ namespace BeyondSight.XR
                 _buffer.SetRayValid(hand, false);
                 return;
             }
-            // The SDK's ray pose is a world pose: to XR space through the application root.
-            Vector3 position = _appRoot != null ? _appRoot.InverseTransformPoint(pose.position) : pose.position;
-            Quaternion rotation = _appRoot != null ? Quaternion.Inverse(_appRoot.rotation) * pose.rotation : pose.rotation;
-            _buffer.SetHandPose(hand, had.ThumbTip, had.IndexTip, new Pose(position, rotation), true, now);
+            // The SDK's ray pose is a scene pose: to the room through the rig's parent.
+            _buffer.SetHandPose(hand, had.ThumbTip, had.IndexTip, new Pose(ToTracking(pose.position), ToTracking(pose.rotation)), true, now);
         }
     }
 }

@@ -1,4 +1,4 @@
-// Upgrade choice panel: REF05's "强化选择" screen, between waves (2026-11-26 as a prototype; wired to the rules on
+﻿// Upgrade choice panel: REF05's "强化选择" screen, between waves (2026-11-26 as a prototype; wired to the rules on
 // 2026-11-27; drawn again in the interface's skin on 2026-11-29, the Polish Phase). After each cleared wave the rules
 // roll three upgrades the player does not hold (GameState.UpgradeOffers, rolled from the run's seed and the wave,
 // filtered by the guards on the field); this panel shows them as cards, and a confirmed pick is the command
@@ -25,6 +25,8 @@ namespace BeyondSight.Battle
     {
         public bool Enabled;                          // RulesConfig.upgradesEnabled (BattleController reads it)
         public bool IsOpen => _offers != null;
+        /// <summary>The cards on offer while the panel is open (the spatial interface draws its own of them).</summary>
+        public IReadOnlyList<UpgradeCard> Offers => _offers;
         public int OpenedAfterWave { get; private set; }
         /// <summary>How a confirmed pick reaches the rules: the controller's Send(CommandType.ChooseUpgrade, id). True when taken.</summary>
         public System.Func<int, bool> Choose;
@@ -291,6 +293,15 @@ namespace BeyondSight.Battle
         {
             _selected = Mathf.Min(1, _offers.Count - 1);
             Confirm();
+        }
+
+        /// <summary>Takes the card at an index the way a click on it does (the spatial interface). True when it was taken.</summary>
+        public bool Take(int index)
+        {
+            if (!IsOpen || index < 0 || index >= _offers.Count) return false;
+            _selected = index;
+            Confirm();
+            return !IsOpen;
         }
 
         void Confirm()

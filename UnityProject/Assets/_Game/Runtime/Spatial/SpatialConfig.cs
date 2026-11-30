@@ -19,7 +19,8 @@ namespace BeyondSight.Spatial
 
         /// <summary>How long both hands must keep pinching before the gesture counts.</summary>
         public float ConfirmSeconds = 0.15f;
-
+        public float PickConfirmSeconds = 0.15f;
+        public float LostGraceSeconds = 0.4f;     // a hand lost during a two-hand gesture: the gesture is over this long after nobody pinches   // a single-hand pick: the pinch held this long on the same target
         public PinchThresholds Pinch = PinchThresholds.Default;
 
         /// <summary>Low-pass on the hands' midpoint: the share of the new value a second takes (higher: quicker).</summary>
@@ -37,6 +38,7 @@ namespace BeyondSight.Spatial
         // ---- placing ----
 
         /// <summary>The plane the battlefield is placed on, this far below the eyes.</summary>
+        public const float PlacementPlane = 0.35f;
         public float PlacementPlaneBelowEyes = 0.35f;
 
         public float PlacementDistanceMin = 0.3f;

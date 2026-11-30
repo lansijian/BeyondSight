@@ -20,8 +20,19 @@ namespace BeyondSight.Boot
 {
     public sealed class ShotRunner : MonoBehaviour
     {
+        // Arguments a test sets in place of a command line (a batch run without an audio device cannot make
+        // the game's sounds; a test of the whole battle asks for silence). Null when none are set.
+        static Dictionary<string, string> _testArgs;
+        public static void SetTestArg(string key, string value)
+        {
+            if (_testArgs == null) _testArgs = new Dictionary<string, string>();
+            _testArgs[key] = value;
+        }
+        public static void ClearTestArgs() => _testArgs = null;
+
         public static string Arg(string key)
         {
+            if (_testArgs != null && _testArgs.TryGetValue(key, out string set)) return set;
             var a = Environment.GetCommandLineArgs();
             for (int i = 0; i < a.Length - 1; i++) if (a[i] == key) return a[i + 1];
             return null;

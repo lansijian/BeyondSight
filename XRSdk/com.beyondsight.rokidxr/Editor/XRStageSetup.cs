@@ -28,6 +28,8 @@ namespace BeyondSight.XR.Editor
     {
         public const string ScenePath = "Assets/_Game/Scenes/XRLaunch.unity";
         public const string PackageName = "com.beyondsight.game";
+        public const string VersionName = "0.3.0-device-test";
+        public const int VersionCode = 2;
 
         [MenuItem("BeyondSight/XR/Prepare the Android XR build")]
         public static void Prepare()
@@ -41,6 +43,9 @@ namespace BeyondSight.XR.Editor
         public static void Configure()
         {
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, PackageName);
+            // The device test candidate of 2026-12-01. The code rises with every candidate: 1 was the first APK of AR02.
+            PlayerSettings.bundleVersion = VersionName;
+            PlayerSettings.Android.bundleVersionCode = VersionCode;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel28;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;

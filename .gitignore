@@ -70,3 +70,6 @@ Desktop.ini
 id_rsa
 id_ed25519
 secrets.json
+
+# Scenes the Unity Test Framework makes in Assets during a batch PlayMode run (left behind when the run crashes)
+UnityProject/Assets/InitTestScene*.unity*

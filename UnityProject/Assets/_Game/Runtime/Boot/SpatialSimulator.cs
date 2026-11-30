@@ -60,6 +60,8 @@ namespace BeyondSight.Boot
         /// <summary>Where the head is and how it is turned, for tests.</summary>
         public Vector3 HeadPosition => _head;
         public float HeadYaw => _yaw;
+        /// <summary>For tests: whether the driver would keep the hands tracked.</summary>
+        public bool LeftTracked => _leftTracked;
 
         void Awake()
         {

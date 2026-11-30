@@ -134,9 +134,11 @@ namespace BeyondSight.Spatial
 
             if (State == GestureState.TrackingLost)
             {
-                // Back only when both hands are tracked and neither pinches: the next gesture starts from scratch.
+                // Back at once when both hands are tracked and neither pinches: the next gesture starts from scratch.
+                // And back when nobody pinches for a moment (AR03, 2026-12-01): a player who goes on with one hand
+                // while the other is out of view must not be left with everything blocked until that hand returns.
                 if (frame.BothTracked && !l.Pinching && !r.Pinching) State = GestureState.Idle;
-                else if (!frame.AnyTracked && !frame.Head.Tracked) return;
+                else if (!l.Pinching && !r.Pinching && now - _lostSince >= _config.LostGraceSeconds) State = GestureState.Idle;
                 else return;
             }
 
@@ -188,6 +190,8 @@ namespace BeyondSight.Spatial
         void EndTwoHands(GestureState to)
         {
             State = to;
+            _lostSince = _lastTime;
         }
+        double _lostSince;
     }
 }
