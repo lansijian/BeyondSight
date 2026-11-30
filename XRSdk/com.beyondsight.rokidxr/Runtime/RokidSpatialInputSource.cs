@@ -4,9 +4,11 @@
 // STATIC VERIFIED only. What is known of the space of the SDK's hand data is kept as a fact here:
 //
 //   Hand joints and the hand's root come as GestureBean.skeletons / position through GesEventInput.OnProcessGesData.
-//   The space of those positions is written nowhere in the 3.0.3 source. It is NOT confirmed on a device.
-//   This source takes them through a function the boot hands in (jointToXr), which is where that space
-//   is decided when it has been measured; the default treats them as world positions of the running game.
+//   No line of the 3.0.3 source names their space, but the SDK's own ray code (GesImplementation → HandRayPose)
+//   passes them on untransformed and subtracts a shoulder placed by mainCamera.transform.TransformPoint: the SDK
+//   itself reads them as world positions of the running scene. They are NOT measured on a device.
+//   This source takes them through a function the boot hands in (jointToXr), which is where that reading
+//   is corrected if a device shows another space; the default keeps them as they come.
 //
 //   The hand's ray comes from GesEventInput.GetRayPose(hand).RayPose. That pose is made by the SDK's
 //   HandRayPose relative to the main camera's transform, so it is a world pose: it is taken to XR space
@@ -131,7 +133,7 @@ namespace BeyondSight.XR
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                switch (Rokid.UXR.Native.NativeInterface.GetHeadTrackingStatus())
+                switch (Rokid.UXR.Native.NativeInterface.NativeAPI.GetHeadTrackingStatus())
                 {
                     case Rokid.UXR.Native.HeadTrackingStatus.Tracking: return TrackingState.Tracking;
                     case Rokid.UXR.Native.HeadTrackingStatus.Track_Limited:

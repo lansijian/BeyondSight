@@ -105,19 +105,28 @@ namespace BeyondSight.XR.Editor
             MethodInfo refresh = packageType.GetMethod("UnityEngine.XR.OpenXR.IPackageSettings.RefreshFeatureSets", BindingFlags.Instance | BindingFlags.NonPublic);
             if (refresh != null) refresh.Invoke(package, null);
 
-            var lines = new List<string>();
-            foreach (OpenXRFeature f in settings.GetFeatures<OpenXRFeature>())
+            // Rokid's five are the features whose class is Rokid's; Unity's HandTracking is the subsystem its
+            // aim feature reads. OpenXRFeature has no id member: the id is the FeatureId of the subclass.
+            Func<OpenXRSettings, List<string>> decide = s =>
             {
-                // Rokid's five are the features whose class is Rokid's; Unity's HandTracking is the subsystem its
-                // aim feature reads. OpenXRFeature has no id member: the id is the FeatureId of the subclass.
-                bool rokid = f.GetType().Name.IndexOf("Rokid", StringComparison.OrdinalIgnoreCase) >= 0;
-                bool want = rokid || f.GetType().Name == "HandTracking";
-                f.enabled = want;
-                lines.Add((want ? "ON  " : "off ") + f.GetType().Name);
-            }
+                var l = new List<string>();
+                foreach (OpenXRFeature f in s.GetFeatures<OpenXRFeature>())
+                {
+                    bool rokid = f.GetType().Name.IndexOf("Rokid", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool want = rokid || f.GetType().Name == "HandTracking";
+                    f.enabled = want;
+                    l.Add((want ? "ON  " : "off ") + f.GetType().Name);
+                }
+                return l;
+            };
+            var lines = decide(settings);
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
-            Debug.Log("[XRSTAGE] loader: " + loader.GetType().FullName + "\n[XRSTAGE] features:\n  " + string.Join("\n  ", lines));
+            // Decided again on what was saved: XR Hands adds its HandTracking to the settings on the first save.
+            OpenXRSettings saved = OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android);
+            lines = saved != null ? decide(saved) : lines;
+            AssetDatabase.SaveAssets();
+            Debug.Log("[XRSTAGE] loader: " + loader.GetType().FullName + "\n[XRSTAGE] features (" + lines.Count + "):\n  " + string.Join("\n  ", lines));
         }
 
         static void SetActiveInputHandler(int value)
