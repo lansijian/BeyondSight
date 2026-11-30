@@ -111,12 +111,12 @@ Each row names the tree it was run on. Nothing was carried over from one tree to
 
 | Check | Private repository (Q197 build) | Release folder (before the first commit) | Fresh clone from GitHub |
 |---|---|---|---|
-| Unity opens the project from an empty `Library` | not applicable (it grew over weeks) | yes, 14:33-14:37 | see section 6 |
-| Scripts compile | 0 errors | 0 errors | see section 6 |
-| Missing scripts | none reported in the build log | none reported in the build log | see section 6 |
-| EditMode tests | 111 / 111 (`rules_Q197.xml`, 13:20) | 111 / 111 (14:37) | see section 6 |
-| PC Player build | ok, 200,366,982 bytes (13:20) | ok, 200,366,982 bytes (14:38), 0 shader errors | see section 6 |
-| Scripted standard battle, normal speed | `loghash=aa7b506143cf` (13:30) | `loghash=aa7b506143cf` (14:43), 0 exceptions | see section 6 |
+| Unity opens the project from an empty `Library` | not applicable (it grew over weeks) | yes, 14:33-14:37 | yes, 14:47-14:50 |
+| Scripts compile | 0 errors | 0 errors | 0 errors |
+| Missing scripts | none reported in the build log | none reported in the build log | none reported in the build log |
+| EditMode tests | 111 / 111 (`rules_Q197.xml`, 13:20) | 111 / 111 (14:37) | 111 / 111 (14:50) |
+| PC Player build | ok, 200,366,982 bytes (13:20) | ok, 200,366,982 bytes (14:38), 0 shader errors | ok, 200,366,982 bytes (14:52), 0 shader errors |
+| Scripted standard battle, normal speed | `loghash=aa7b506143cf` (13:30) | `loghash=aa7b506143cf` (14:43), 0 exceptions | `loghash=aa7b506143cf` (14:57), 0 exceptions |
 | Played by a person | once, on Q164 (the project owner) | no | no |
 
 The build in the release folder reports `git_sha=unknown` because the folder was not yet a Git
@@ -124,7 +124,28 @@ repository when it was built.
 
 ## 6. Acceptance of the GitHub baseline
 
-Filled in after the push; see the end of this section.
+Repository: https://github.com/lansijian/BeyondSight (public, default branch `main`).
+
+| Check | Result |
+|---|---|
+| First commit on `main` | `57b76322a45c4b3408ff0db4038756183990e`, 2026-11-30 14:45, "chore: establish BeyondSight Q197 production baseline": 508 files, 74.78 MB |
+| Push | 14:46, as a new branch; the repository was empty before (no branch, no tag); nothing was forced |
+| Fresh clone | 14:47, over HTTPS without any credential, into a new folder on another drive whose path shares nothing with the private repository. `HEAD` and the tree hash equal the pushed commit (`b7bc3f4ec65fc0d4df04917ed1e954528d01160b`); 508 tracked files; working tree clean |
+| Clone against the private working tree | `Packages`, `ProjectSettings`, `Tools`, `ArtSource/Blender`: no difference. `Assets`: only the 24 texture meta files of section 3, and `.table_stamp`, which is not committed |
+| Meta files | 201; every asset has one; the GUID of every one is the private tree's |
+| Git LFS | not used: no pointer file, nothing to fetch. No symlinks, no submodules; all 508 entries are ordinary files |
+| Local absolute paths in the tree | none |
+| Unity on the clone, from an empty `Library` | opened 14:47-14:50; 0 compile errors; no missing script reported |
+| EditMode tests on the clone | 111 / 111 (14:50) |
+| PC Player from the clone | ok at 14:52; 200,366,982 bytes, the size of the private Q197 build; 0 shader errors; `BUILD_INFO.txt` reads `git_sha=57b76322…`, `git_dirty=0` |
+| Scripted standard battle on that Player | 14:57: the whole `[AUTO] RESULT` line is the private Q197 run's, `loghash=aa7b506143cf`; 0 exceptions |
+| Clone's working tree after open, build and run | clean (the outputs are ignored) |
+| Not tested | the international Unity edition; macOS or Linux; Android; a person playing the clone |
+
+This section was added in a second commit that changes this file only
+(`git diff 57b76322 HEAD` lists `Docs/BASELINE_Q197.md`). The tag `baseline-q197` points at that second
+commit, so that the tagged tree is the one these lines describe; its `UnityProject`, `Tools`, `ArtSource`,
+`AssetManifest` and `ThirdParty` folders are those of the commit that was cloned and verified.
 
 ## 7. Known defects and open points
 
