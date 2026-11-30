@@ -18,6 +18,12 @@ param(
 # Exit codes: 0 done; 1 adb or the APK is missing, or the command failed; 2 no device (NOT TESTED); 3 several devices and no serial.
 $ErrorActionPreference = 'Continue'
 if (-not (Test-Path -LiteralPath $Adb)) { "ADB NOT FOUND: $Adb (pass -Adb <path>)"; exit 1 }
+# adb's server is started apart from this script's output. Started by the first adb command, it inherits that
+# command's output: inside a captured pipe (a tool, a log file) the pipe never closes and the caller never
+# returns (2026-12-01). Started here, hidden and detached, the command after it answers at once.
+try { Start-Process -FilePath $Adb -ArgumentList 'start-server' -WindowStyle Hidden -ErrorAction Stop | Out-Null } catch {}
+$adbReady = (Get-Date).AddSeconds(15)
+while (-not (@(& $Adb version 2>$null)) -and (Get-Date) -lt $adbReady) { Start-Sleep -Milliseconds 250 }
 
 $lines = @(& $Adb devices -l 2>$null | Where-Object { $_ -match '^\S+\s+(device|unauthorized|offline)\b' })
 $devices = @($lines | ForEach-Object { $p = $_ -split '\s+'; [pscustomobject]@{ Serial = $p[0]; State = $p[1]; Text = $_ } })

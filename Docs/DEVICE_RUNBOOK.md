@@ -33,11 +33,14 @@ left says `SPATIAL SIMULATOR - SIMULATED, not a device`.
 
 What is visible: spheres for thumb tip, index tip and pinch point of each hand, the rays, the extent of the
 battlefield, a marker on every pad and rift gate (gold under the ray, orange when picked), and — since AR03 —
-the battle's interface in the room: the **console** before the battlefield's near edge (the wave, the core's
-life, crystals and rift energy; the three guard cards with their price; *开始潮汐 / 暂停 / 重新开始*; a line
-that says what to do next), the **panel of a pad** that was picked, the **rift panel** when a gate is picked,
-the **choice of a card** and the **result** before the eyes, and the **placement orders** (low while the
-battlefield follows the ray, up on the left once it is placed).
+the battle's interface in the room: the **tray**, 38 × 9.5 cm, low before the eyes and leaning up towards them
+(the wave, the core's life, crystals and rift energy; the three guard cards with their price and what they do;
+*开始潮汐* and *暂停*; a line that says what to do next) — it stands in the room and comes along only when the
+head has gone a little way from it; the **panel of a pad** that was picked, over the pad; the **rift panel**
+over the gate that was picked; the **choice of a card** and the **result** before the eyes; and the
+**battlefield's orders** (*重新放置 / 恢复尺度 / 重新开始 / 收起*) up on the left once the battlefield is placed,
+and low before the eyes while it follows the ray (*确认放置*). On a spatial launch the PC sky, the clouds and
+the far mountains are hidden; in the simulator a plain grey stands for the room.
 
 What starts: the battlefield comes up at 0.9 m wide on a plane 35 cm below the eyes, a metre ahead, and
 follows the pointing hand's ray until it is confirmed. A pinch counts when it is **held 0.15 s** on the same
@@ -49,9 +52,11 @@ pinches, one hand may act again. While a panel is the nearer thing under the ray
 picked; a pad before a panel is.
 
 A whole battle by hand: pick a pad (hold the pinch on its marker), its panel, hold on a guard's name,
-*开始潮汐*; when a wave runs, pick a gate, *开启* on the row that is ready; after the wave, hold on a card;
-and so on to the result and *再玩一次*. Every order goes through the rules (`BattleController.Spatial`,
-then `Send`).
+*开始潮汐* on the tray; when a wave runs, pick a gate, *开启* on the row that is ready; after the wave, hold on
+a card; and so on to the result and *再玩一次*. Every order goes through the rules (`BattleController.Spatial`,
+then `Send`). The look of the panels was judged on real renders (`SpatialScreenshotTests`): a canvas shows its
+face towards −z, a Filled image with an amount of 0 drew its whole rectangle, and a panel before the
+battlefield's near edge was hidden by the island's front.
 
 What the simulation does **not** exercise: hand tracking, a real room, what a scaled XR rig does on a device.
 Those are the device's.
