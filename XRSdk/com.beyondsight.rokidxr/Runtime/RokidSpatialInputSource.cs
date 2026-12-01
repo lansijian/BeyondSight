@@ -87,6 +87,16 @@ namespace BeyondSight.XR
                 // and makes none.
                 if (UnityEngine.EventSystems.EventSystem.current == null)
                     new GameObject("EventSystem").AddComponent<UnityEngine.EventSystems.EventSystem>();
+                // The SDK's module manager decides what is "active" (GetThreeDofActive) from the events of the modules, and
+                // it subscribes to them and initialises the modules in its own Start. A manager made by the singleton
+                // has no module flags at all (the SDK's [RKInput] prefab has them), so it would never make the 3DoF
+                // module active — on the device, version 6 stood at "active False" (2026-12-01, 22:33). The flags are set
+                // here before that Start: the 3DoF module is the one it initialises and the one it activates.
+                InputModuleManager manager = InputModuleManager.Instance;
+                manager.SetDefaultActiveModule(InputModuleType.ThreeDof);
+                System.Reflection.FieldInfo flags = typeof(InputModuleManager).GetField("defaultInitModule",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                if (flags != null) flags.SetValue(manager, ActiveModuleType.ThreeDof);
                 ThreeDofEventInput three = ThreeDofEventInput.Instance;
                 three.Initialize(parent);
                 three.SetActiveType(ThreeDofEventInput.SleepActiveType.AnyKeyDown);
@@ -94,6 +104,7 @@ namespace BeyondSight.XR
                 three.ResetImuAxisY();
                 ThreeDofEventInput.OnThreeDofSleep += OnSleep;
                 ModuleStarted = true;
+                _activateUntil = Time.timeAsDouble + 12.0;
                 Debug.Log("[XR] controller: the SDK's 3DoF module started (ThreeDofEventInput), interactor " + (three.Interactor != null)
                           + ", type " + three.GetThreeDofType() + ", active " + Active());
                 return true;
@@ -165,6 +176,7 @@ namespace BeyondSight.XR
 
         bool _warned, _warnedKeys;
         bool _wasActive;
+        double _activateUntil, _lastActivate;
 
         void ReadPointer(double now)
         {
@@ -231,6 +243,13 @@ namespace BeyondSight.XR
             held = Input.GetMouseButton(0);
             cancel = Input.GetKeyDown(KeyCode.Escape);
 #endif
+            // The module asks to be active until the manager has heard it (its Start subscribes to the module's events;
+            // the first ask is usually before that): asked again twice a second for the first seconds.
+            if (ModuleStarted && !active && now < _activateUntil && now - _lastActivate > 0.5)
+            {
+                _lastActivate = now;
+                try { ThreeDofEventInput.Instance.ActiveModule(); } catch (Exception) { }
+            }
             if (active != _wasActive)
             {
                 _wasActive = active;
