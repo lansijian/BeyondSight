@@ -28,10 +28,12 @@ namespace BeyondSight.XR.Editor
     {
         public const string ScenePath = "Assets/_Game/Scenes/XRLaunch.unity";
         public const string PackageName = "com.beyondsight.game";
-        public const string VersionName = "0.3.1-device-test";
-        public const int VersionCode = 4;
+        public const string VersionName = "0.3.2-device-test";
+        public const int VersionCode = 5;
         /// <summary>The SDK's own switch between its two native libraries (com.rokid.xr.unity Runtime/ApiConstants.cs).</summary>
         public const string RokidOpenXRDefine = "USE_ROKID_OPENXR";
+        /// <summary>What the spatial markers are drawn with (SpatialBattlefieldView.MakeMaterials).</summary>
+        public const string MarkerShaderName = "Universal Render Pipeline/Unlit";
 
         [MenuItem("BeyondSight/XR/Prepare the Android XR build")]
         public static void Prepare()
@@ -46,7 +48,8 @@ namespace BeyondSight.XR.Editor
         {
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, PackageName);
             // The device builds of 2026-12-01. The code rises with every build: 1 was the first APK of AR02, 2 the first
-            // candidate of AR03, 3 its candidate (the first on a device), 4 the bootstrap fix after that device test.
+            // candidate of AR03, 3 its candidate (the first on a device), 4 and 5 the bootstrap fixes after that device
+            // test (4: the window setup and the SDK's define; 5: the markers' shader).
             PlayerSettings.bundleVersion = VersionName;
             PlayerSettings.Android.bundleVersionCode = VersionCode;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel28;
@@ -71,6 +74,31 @@ namespace BeyondSight.XR.Editor
             string androidDefines = PlayerSettings.GetScriptingDefineSymbols(androidTarget);
             if (!androidDefines.Split(';').Any(d => d.Trim() == RokidOpenXRDefine))
                 PlayerSettings.SetScriptingDefineSymbols(androidTarget, (androidDefines.Length == 0 ? "" : androidDefines + ";") + RokidOpenXRDefine);
+
+            // The markers of the spatial battlefield are made at run time from the pipeline's Unlit
+            // (SpatialBattlefieldView.MakeMaterials). No material of this project uses it, so a build leaves it out
+            // unless it is among the always included shaders; on the device of 2026-12-01 Shader.Find gave null there.
+            // The view now falls back to Sprites/Default; this keeps the shader it was drawn with on the PC.
+            UnityEngine.Object[] graphics = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+            Shader unlitShader = Shader.Find(MarkerShaderName);
+            if (graphics != null && graphics.Length > 0 && unlitShader != null)
+            {
+                var so = new SerializedObject(graphics[0]);
+                var always = so.FindProperty("m_AlwaysIncludedShaders");
+                if (always != null)
+                {
+                    bool listed = false;
+                    for (int i = 0; i < always.arraySize; i++) if (always.GetArrayElementAtIndex(i).objectReferenceValue == unlitShader) listed = true;
+                    if (!listed)
+                    {
+                        always.arraySize++;
+                        always.GetArrayElementAtIndex(always.arraySize - 1).objectReferenceValue = unlitShader;
+                        so.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                    Debug.Log("[XRSTAGE] always included shaders: " + always.arraySize + ", the pipeline's Unlit " + (listed ? "was" : "is now") + " among them");
+                }
+                else Debug.LogWarning("[XRSTAGE] no always included shaders list in the graphics settings; the markers will be drawn with Sprites/Default");
+            }
 
             // ---- XR plug-in management for Android: the per-platform settings object, on disk and registered ----
             XRGeneralSettingsPerBuildTarget perTarget;

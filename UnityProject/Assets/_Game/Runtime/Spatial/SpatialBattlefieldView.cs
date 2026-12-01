@@ -43,6 +43,7 @@ namespace BeyondSight.Spatial
         Transform _rp;      // the rig placement: its local space is the room in real metres
         Transform _frame;   // the application root: the scene's own frame, where markers and proxies are made
         Material _jade, _gold, _orange;
+        Shader _unlit;                 // what the proxy lines are drawn with (ResolveShader)
         Proxy _left, _right, _mid;
         LineRenderer _box;
         double _flashUntil;
@@ -117,13 +118,34 @@ namespace BeyondSight.Spatial
             public GameObject Go;
         }
 
+        /// <summary>What the markers and the proxy lines are drawn with; tests lend a finder that has no shader.</summary>
+        public static System.Func<string, Shader> FindShader = Shader.Find;
+
+        /// <summary>
+        /// The pipeline's Unlit is in a build only when a material of the build uses it or it is among the always
+        /// included shaders (the XR stage puts it there, XRStageSetup.Configure); no material of this project does.
+        /// Sprites/Default is in every build. On the device of 2026-12-01 the finder gave null: Awake stopped at the
+        /// first marker material, and neither the markers nor the interface were made (Evidence/ar03/device_h1).
+        /// Returns null only when there is nothing to draw with; the caller goes on and the interface is made all the same.
+        /// </summary>
+        public static Shader ResolveShader()
+        {
+            Shader unlit = FindShader("Universal Render Pipeline/Unlit");
+            if (unlit != null) return unlit;
+            Shader sprite = FindShader("Sprites/Default");
+            Debug.LogWarning("[SPATIAL] the pipeline's Unlit shader is not in this build: the markers are drawn with " +
+                             (sprite != null ? "Sprites/Default" : "nothing") + ".");
+            return sprite;
+        }
+
         void MakeMaterials()
         {
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
-            _jade = new Material(unlit) { color = new Color(0.35f, 0.85f, 0.70f, 0.9f) };
-            _gold = new Material(unlit) { color = new Color(1f, 0.80f, 0.35f, 1f) };
-            _orange = new Material(unlit) { color = new Color(1f, 0.55f, 0.25f, 1f) };
-            if (unlit == null) Debug.LogError("[SPATIAL] the Unlit shader of the pipeline was not found");
+            // Never throws: after it come the markers and the interface, and without those the battlefield cannot be placed.
+            _unlit = ResolveShader();
+            if (_unlit == null) return;
+            _jade = new Material(_unlit) { color = new Color(0.35f, 0.85f, 0.70f, 0.9f) };
+            _gold = new Material(_unlit) { color = new Color(1f, 0.80f, 0.35f, 1f) };
+            _orange = new Material(_unlit) { color = new Color(1f, 0.55f, 0.25f, 1f) };
         }
 
         void MakeMarkers()
@@ -181,7 +203,7 @@ namespace BeyondSight.Spatial
             line.positionCount = 0;
             line.startWidth = 0.0025f;
             line.endWidth = 0.0025f;
-            line.material = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = color };
+            line.material = new Material(_unlit != null ? _unlit : ResolveShader()) { color = color };
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.receiveShadows = false;
             return line;
