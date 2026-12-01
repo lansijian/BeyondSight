@@ -1,13 +1,15 @@
-// Placing the battlefield in the room and moving it with two hands (AR02, 2026-11-30). Pure C#: it takes a
-// SpatialInputFrame a frame and writes BattlefieldSpace. The simulator of the Editor, the tests and the
-// Rokid source all come through here; there is no second way to move the battlefield.
+// Placing the battlefield in the room and moving it with the pointer's orders (AR02, 2026-11-30; the pointer since
+// AR03-H2, 2026-12-01). Pure C#: it takes a SpatialInputFrame a frame and writes BattlefieldSpace. The simulator of
+// the Editor, the tests and the Rokid source all come through here; there is no second way to move the battlefield.
 //
-//   WaitingForTracking → PlacementPreview → Placed ⇄ Manipulating
+//   WaitingForTracking → PlacementPreview → Placed ⇄ Moving
 //   the head's tracking lost at any point → TrackingLost → Recovery → back where it was
 //
-// The battlefield is never moved by tracking that is gone, and a gesture that ends leaves the battlefield
-// where it is: nothing drifts. A manipulation is always computed from the base taken when it began, never
-// accumulated frame by frame.
+// The battlefield is never moved by tracking that is gone, and a drag that is cancelled leaves the battlefield
+// where it was when the drag began: nothing drifts. A drag is always computed from the base taken when it began,
+// never accumulated frame by frame. A click is a press and a release on the same pad or gate; the two-hand
+// gestures and the held pinch of AR02 and AR03 are gone (2026-12-01: the device had no usable hand tracking, and
+// the Station Pro's controller took their place).
 using System;
 using BeyondSight.Core.Rules;
 using BeyondSight.Boot;
@@ -20,7 +22,7 @@ namespace BeyondSight.Spatial
         WaitingForTracking,
         PlacementPreview,
         Placed,
-        Manipulating,
+        Moving,
         TrackingLost,
         Recovery
     }
@@ -75,18 +77,23 @@ namespace BeyondSight.Spatial
 
     public sealed class SpatialBattlefieldController
     {
-        struct Base
+        struct DragBase
         {
-            public Vector3 Position, PivotLocal, Mid;
-            public float Yaw, Scale, Distance, Angle;
+            public Vector3 Position, Hit;
+            public Quaternion Rotation;
+            public float Scale;
+        }
+
+        struct Press
+        {
+            public bool OnTarget;
+            public SpatialTarget Target;
         }
 
         public const int PickedNothing = -1;
 
         readonly BattlefieldSpace _space;
         readonly SpatialConfig _config;
-
-        public TwoHandGesture Gesture { get; }
 
         /// <summary>The space this controller moves.</summary>
         public BattlefieldSpace Space => _space;
@@ -103,38 +110,38 @@ namespace BeyondSight.Spatial
 
         public Quaternion PreviewRotation { get; private set; } = Quaternion.identity;
 
-        /// <summary>The pad or gate the active hand's ray is on, in this frame.</summary>
+        /// <summary>The pad or gate the pointer's ray is on, in this frame.</summary>
         public SpatialTarget? Hover { get; private set; }
 
         /// <summary>How far along the ray (in real metres) the hovered pad or gate stands; infinite when none does.</summary>
         public float HoverDistance => Hover.HasValue ? _hoverDistance * _space.Scale : float.PositiveInfinity;
         float _hoverDistance;
 
+        /// <summary>A click: the button pressed and released on the same pad or gate.</summary>
         public event Action<SpatialTarget> Selected;
 
-        /// <summary>Two hands have taken the battlefield: what was selected is to be let go.</summary>
+        /// <summary>Set by the panel for one frame when the ray was on a panel nearer than the pad behind it: the press is the panel's.</summary>
+        public bool PointerConsumed { get; set; }
+
+        /// <summary>The battlefield is being dragged: what was selected is to be let go, so nothing is ordered by accident.</summary>
         public event Action ManipulationBegun;
 
-        /// <summary>How far the hold towards a single-hand pick has come, 0 to 1.</summary>
-        public float PickHold01 => _pick.Active && !_pick.Fired ? Mathf.Clamp01((float)((_pick.Time - _pick.Since) / Mathf.Max(0.01f, _config.PickConfirmSeconds))) : 0f;
+        /// <summary>True while the order 移动 is on: a press on the battlefield drags it along its plane until the button is let go.</summary>
+        public bool MoveMode { get; private set; }
 
-        // A pinch counts when it has been held for PickConfirmSeconds on the same thing: a pinch that turns into a
-        // two-hand gesture within that time (the gesture's own confirm) picks nothing and confirms no placement.
-        struct Hold { public bool Active, Fired; public double Since, Time; }
-        Hold _pick, _previewHold;
+        public bool Dragging => State == PlacementState.Moving;
+
+        /// <summary>The interface's numbers, for its drag of a guard card and its orders.</summary>
+        public float DragStartDegrees => _config.DragStartDegrees;
+        public float DragStartMetres => _config.DragStartMetres;
+        public float ScaleStep => _config.ScaleStep;
+        public float RotateStep => _config.RotateStepDegrees;
 
         public event Action<PlacementState> StateChanged;
 
-        /// <summary>How long a pinch is held before the interface takes it as a confirm: the same time two hands take.</summary>
-        public float ConfirmSeconds => _config.ConfirmSeconds;
-
-        /// <summary>Set by the panel for one frame when a pinch was used on a button: it does not also confirm a placement or pick a target.</summary>
-        public bool PinchConsumed { get; set; }
-
-        Base _base;
-        double _lastTime = -1.0;
-        Vector3 _lastMid;
-        float _lastAngle, _lastRatio;
+        DragBase _drag;
+        bool _dragOn;
+        Press _press;
         bool _wasPlaced;
 
         public SpatialBattlefieldController(BattlefieldSpace space, SpatialConfig config, ISpatialInputSource source)
@@ -142,8 +149,6 @@ namespace BeyondSight.Spatial
             _space = space;
             _config = config;
             Source = source;
-            Gesture = new TwoHandGesture(config);
-            Gesture.ManipulationStarted += TakeBase;
             InitialScale = BattlefieldSpace.ScaleForWidth(config.InitialWidthMetres);
         }
 
@@ -151,8 +156,8 @@ namespace BeyondSight.Spatial
         {
             get
             {
-                string text = State + " | gesture " + Gesture.State + " | scale " + _space.Scale.ToString("0.000") +
-                    " (x" + (_space.Scale / InitialScale).ToString("0.00") + ")";
+                string text = State + " | scale " + _space.Scale.ToString("0.000") + " (x" + (_space.Scale / InitialScale).ToString("0.00") + ")";
+                if (MoveMode) text += " | move mode";
                 if (Source != null && Source.IsSimulated) text += " | SIMULATED";
                 return text;
             }
@@ -167,22 +172,24 @@ namespace BeyondSight.Spatial
             {
                 if (State != PlacementState.WaitingForTracking && State != PlacementState.TrackingLost)
                 {
-                    Gesture.Reset();
+                    EndDrag(cancel: true);
                     Hover = null;
+                    _press = default;
                     Set(PlacementState.TrackingLost);
                 }
-                PinchConsumed = false;
+                PointerConsumed = false;
                 return;
             }
 
+            PointerState p = frame.Pointer;
             switch (State)
             {
                 case PlacementState.WaitingForTracking:
                     BeginPreview(frame, keepPlace: false);
                     break;
                 case PlacementState.TrackingLost:
-                    // Tracking is back. Nothing moves in this frame, and a gesture that was under way is not
-                    // taken up again: the next one takes its base from where things are now.
+                    // Tracking is back. Nothing moves in this frame, and a drag that was under way is not taken up
+                    // again: the next one takes its base from where things are now.
                     Set(PlacementState.Recovery);
                     break;
                 case PlacementState.Recovery:
@@ -190,25 +197,32 @@ namespace BeyondSight.Spatial
                     break;
                 case PlacementState.PlacementPreview:
                     StepPreview(frame, now);
+                    if (p.Cancel) Cancel();
+                    break;
+                case PlacementState.Moving:
+                    StepMoving(frame);
                     break;
                 default:
-                    StepPlaced(frame, now);
+                    StepPlaced(frame);
                     break;
             }
-            UpdateHover(frame, now);
-            PinchConsumed = false;
+            UpdateHover(frame);
+            PointerConsumed = false;
         }
 
         // ---- placing ----
 
         void BeginPreview(SpatialInputFrame frame, bool keepPlace)
         {
+            // Where it is now is read before the space is put back to identity (SetIdentity makes it the origin).
+            Vector3 at = _space.Position;
+            Quaternion turn = _space.Rotation;
             _space.SetIdentity();
             InitialScale = BattlefieldSpace.ScaleForWidth(_config.InitialWidthMetres);
             if (keepPlace)
             {
-                PreviewPosition = _space.Position;
-                PreviewRotation = _space.Rotation;
+                PreviewPosition = at;
+                PreviewRotation = turn;
             }
             else
             {
@@ -227,14 +241,14 @@ namespace BeyondSight.Spatial
 
         void StepPreview(SpatialInputFrame frame, double now)
         {
-            Gesture.Step(frame, now);
-            HandState hand = frame.Hand(Gesture.ActiveHand);
+            PointerState p = frame.Pointer;
             float planeY = frame.Head.Position.y - _config.PlacementPlaneBelowEyes;
-            // A ray the interface takes (it is on a panel, and the panel is the nearer) does not steer the preview:
-            // reaching for 确认放置 must not drag the battlefield under the panel (2026-12-01).
-            if (!PinchConsumed && hand.Tracked && hand.RayValid)
+            // The battlefield follows the ray, where it meets the plane. A ray the interface takes (it is on a panel, and
+            // the panel is the nearer) does not steer the preview: reaching for 确认放置 must not drag the battlefield
+            // under the panel (2026-12-01). Without a ray the preview stays where it is.
+            if (!PointerConsumed && p.Tracked && p.RayValid)
             {
-                Ray ray = hand.AimPose.ToRay();
+                Ray ray = p.ToRay();
                 if (ray.direction.y < -0.05f)
                 {
                     float t = (planeY - ray.origin.y) / ray.direction.y;
@@ -250,118 +264,99 @@ namespace BeyondSight.Spatial
                 }
             }
             _space.Set(PreviewPosition, PreviewRotation, InitialScale);
-            // Confirming the place: the pinch held for PickConfirmSeconds while the hand keeps pointing.
-            bool holding = !PinchConsumed && hand.Tracked && hand.Pinching && !frame.BothPinching && !Gesture.BlocksSingleHand;
-            if (holding)
-            {
-                if (!_previewHold.Active) _previewHold = new Hold { Active = true, Since = now };
-                _previewHold.Time = now;
-                if (!_previewHold.Fired && now - _previewHold.Since >= _config.PickConfirmSeconds) { _previewHold.Fired = true; Confirm(); }
-            }
-            else _previewHold = default;
         }
 
-        // ---- placed: two hands ----
+        // ---- placed: the drag of the battlefield ----
 
-        void StepPlaced(SpatialInputFrame frame, double now)
+        void StepPlaced(SpatialInputFrame frame)
         {
-            Gesture.Step(frame, now);
-            if (Gesture.State == GestureState.DualHandManipulation)
+            PointerState p = frame.Pointer;
+            if (MoveMode && p.PrimaryDown && p.Tracked && p.RayValid && !PointerConsumed)
             {
-                if (State != PlacementState.Manipulating) ManipulationBegun?.Invoke();
-                ApplyManipulation();
-                Set(PlacementState.Manipulating);
+                if (RayOnPlane(p, _space.Position.y, out Vector3 hit) && OverBattlefield(hit))
+                {
+                    // The base: where the battlefield is, and where the ray meets its plane.
+                    _drag = new DragBase { Position = _space.Position, Rotation = _space.Rotation, Scale = _space.Scale, Hit = hit };
+                    _dragOn = true;
+                    ManipulationBegun?.Invoke();
+                    Set(PlacementState.Moving);
+                    return;
+                }
             }
-            else
-            {
-                Set(PlacementState.Placed);
-            }
+            Set(PlacementState.Placed);
         }
 
-        void TakeBase()
+        void StepMoving(SpatialInputFrame frame)
         {
-            _base = new Base
-            {
-                Position = _space.Position,
-                Yaw = _space.Rotation.eulerAngles.y,
-                Scale = _space.Scale,
-                Mid = Gesture.Midpoint,
-                Distance = Mathf.Max(0.01f, Gesture.HandDistance),
-                Angle = Gesture.LineAngle,
-            };
-            // The pivot: the point of the battlefield that the ray from the head through the hands' midpoint
-            // meets. It stays on that ray for the whole gesture, so the hands carry the battlefield with them.
-            HeadPoseState head = Source?.Frame.Head ?? default;
-            Vector3 pivot = PivotOnRay(head.Position, Gesture.Midpoint, _base.Position);
-            _base.PivotLocal = _space.WorldToLocal(pivot);
-            _lastMid = Gesture.Midpoint;
-            _lastAngle = Gesture.LineAngle;
-            _lastRatio = 1f;
+            PointerState p = frame.Pointer;
+            // The back key, or a pointer that stops tracking or giving a ray (its button is reported as let go then):
+            // the drag is cancelled, the battlefield goes back to where it was when the drag began.
+            if (p.Cancel || !p.Tracked || !p.RayValid) { EndDrag(cancel: true); Set(PlacementState.Placed); return; }
+            // Let go: the battlefield stays where the drag brought it.
+            if (!p.PrimaryHeld) { EndDrag(cancel: false); Set(PlacementState.Placed); return; }
+            if (!RayOnPlane(p, _drag.Position.y, out Vector3 hit)) return;
+            Vector3 move = hit - _drag.Hit;
+            if (move.magnitude < _config.MoveDeadZoneMetres) return;
+            _space.Set(_drag.Position + move, _drag.Rotation, _drag.Scale);
         }
 
-        void ApplyManipulation()
+        /// <summary>Where the pointer's ray meets a horizontal plane, on the pointer's side (within ten metres).</summary>
+        bool RayOnPlane(PointerState p, float planeY, out Vector3 hit)
         {
-            // Translation: the midpoint's move, past a dead zone.
-            Vector3 mid = Gesture.Midpoint;
-            if ((mid - _lastMid).magnitude >= _config.MoveDeadZoneMetres) _lastMid = mid;
-            // Scale: the distance between the hands, past a dead zone, within the limits.
-            float ratio = Gesture.HandDistance / _base.Distance;
-            if (Mathf.Abs(ratio - _lastRatio) >= _config.ScaleDeadZoneRatio) _lastRatio = ratio;
-            float scale = Mathf.Clamp(_base.Scale * _lastRatio,
-                Mathf.Max(_config.MinScale, InitialScale * _config.MinScaleRatio),
-                Mathf.Min(_config.MaxScale, InitialScale * _config.MaxScaleRatio));
-            // Turn: the line between the hands, about the vertical only, past a dead zone.
-            float turn = Gesture.LineAngle - _base.Angle;
-            if (Mathf.Abs(turn) < _config.TurnDeadZoneDegrees) turn = 0f;
-            else turn -= Mathf.Sign(turn) * _config.TurnDeadZoneDegrees;
-            Quaternion rotation = Quaternion.Euler(0f, _base.Yaw + turn, 0f);
-            // The pivot stays on the ray from the head through the hands' midpoint; the battlefield keeps its height.
-            HeadPoseState head = Source?.Frame.Head ?? default;
-            Vector3 pivot = PivotOnRay(head.Position, _lastMid, _base.Position);
-            Vector3 position = pivot - rotation * (_base.PivotLocal * scale);
-            _space.Set(position, rotation, scale);
+            Ray ray = p.ToRay();
+            hit = default;
+            if (Mathf.Abs(ray.direction.y) < 0.02f) return false;
+            float t = (planeY - ray.origin.y) / ray.direction.y;
+            if (t <= 0f || t > 10f) return false;
+            hit = ray.origin + ray.direction * t;
+            return true;
         }
 
-        /// <summary>Where the ray from the eye through a point meets the horizontal plane through `onPlane` (the eye's side, within ten metres; else onPlane).</summary>
-        static Vector3 PivotOnRay(Vector3 eye, Vector3 point, Vector3 onPlane)
+        /// <summary>Whether a point of the room, on the battlefield's plane, is over the battlefield's ground.</summary>
+        bool OverBattlefield(Vector3 point)
         {
-            Vector3 dir = point - eye;
-            if (dir.y < -0.02f)
-            {
-                float t = (onPlane.y - eye.y) / dir.y;
-                if (t > 0f && t < 10f) return eye + dir * t;
-            }
-            return onPlane;
+            Bounds b = BattlefieldSpace.LocalBounds;
+            Vector3 local = _space.WorldToLocal(point);
+            float mx = b.extents.x + 1f, mz = b.extents.z + 1f;
+            float dx = local.x - b.center.x, dz = local.z - b.center.z;
+            return Mathf.Abs(dx) <= mx && Mathf.Abs(dz) <= mz;
+        }
+
+        void EndDrag(bool cancel)
+        {
+            if (_dragOn && cancel) _space.Set(_drag.Position, _drag.Rotation, _drag.Scale);
+            _dragOn = false;
         }
 
         // ---- picking ----
 
-        void UpdateHover(SpatialInputFrame frame, double now)
+        void UpdateHover(SpatialInputFrame frame)
         {
             Hover = null;
-            // While two hands are at work a single hand picks nothing.
-            if (Gesture.BlocksSingleHand || State == PlacementState.PlacementPreview || State == PlacementState.TrackingLost) { _pick = default; return; }
-            HandState hand = frame.Hand(Gesture.ActiveHand);
-            if (!hand.Tracked || !hand.RayValid) { _pick = default; return; }   // no ray: no hit, and no old one kept
+            PointerState p = frame.Pointer;
+            if (State == PlacementState.PlacementPreview || State == PlacementState.TrackingLost) { _press = default; return; }
+            if (!p.Tracked || !p.RayValid) { _press = default; return; }   // no ray: no hit, and no old one kept
 
-            Ray ray = _space.WorldToLocalRay(hand.AimPose.ToRay());
+            Ray ray = _space.WorldToLocalRay(p.ToRay());
             float radius = _config.PickRadiusMetres / Mathf.Max(0.01f, _space.Scale);
             float best = float.MaxValue;
             float bestT = 0f;
             SpatialTarget hit = default;
             for (int i = 0; i < SpatialTarget.PadCount; i++) Consider(true, i, ray, radius, ref best, ref hit, ref bestT);
             for (int i = 0; i < SpatialTarget.GateCount; i++) Consider(false, i, ray, radius, ref best, ref hit, ref bestT);
-            if (best == float.MaxValue) { _pick = default; return; }
-            Hover = hit;
-            _hoverDistance = bestT;
-            // The pick is a pinch held on the same target for PickConfirmSeconds; a pinch the interface takes is nothing here.
-            if (!hand.Pinching || PinchConsumed || frame.BothPinching) { _pick = default; return; }
-            if (!_pick.Active || !_pickTargetSet || _pickTarget.IsPad != hit.IsPad || _pickTarget.Index != hit.Index) { _pick = new Hold { Active = true, Since = now }; _pickTarget = hit; _pickTargetSet = true; }
-            _pick.Time = now;
-            if (!_pick.Fired && now - _pick.Since >= _config.PickConfirmSeconds) { _pick.Fired = true; Selected?.Invoke(hit); }
+            if (best != float.MaxValue) { Hover = hit; _hoverDistance = bestT; }
+
+            // The click: the button pressed and released on one target. A press the interface took is nothing here,
+            // and the cancel key drops a press under way.
+            if (p.PrimaryDown) _press = new Press { OnTarget = Hover.HasValue && !PointerConsumed, Target = Hover ?? default };
+            if (p.Cancel) _press = default;
+            if (p.PrimaryUp)
+            {
+                if (_press.OnTarget && Hover.HasValue && _press.Target.IsPad == Hover.Value.IsPad && _press.Target.Index == Hover.Value.Index)
+                    Selected?.Invoke(Hover.Value);
+                _press = default;
+            }
         }
-        SpatialTarget _pickTarget;
-        bool _pickTargetSet;
 
         void Consider(bool isPad, int index, Ray ray, float radius, ref float best, ref SpatialTarget hit, ref float bestT)
         {
@@ -378,6 +373,13 @@ namespace BeyondSight.Spatial
 
         // ---- orders ----
 
+        /// <summary>The order 移动: on, the next press on the battlefield drags it; off, the battlefield stays.</summary>
+        public void SetMoveMode(bool on)
+        {
+            MoveMode = on && State == PlacementState.Placed;
+        }
+
+        /// <summary>Confirms the place of the preview: the battlefield stays where it is.</summary>
         public void Confirm()
         {
             if (State != PlacementState.PlacementPreview) return;
@@ -388,8 +390,16 @@ namespace BeyondSight.Spatial
         /// <summary>Back to the preview, from where the battlefield is: it then follows the ray again.</summary>
         public void Replace()
         {
-            Gesture.Reset();
+            MoveMode = false;
+            EndDrag(cancel: true);
             BeginPreview(Source?.Frame ?? new SpatialInputFrame(), keepPlace: true);
+        }
+
+        /// <summary>One press of 放大 or 缩小: the scale by a share of itself, place and turn kept, within the limits.</summary>
+        public void ScaleBy(float ratio)
+        {
+            float scale = Mathf.Clamp(_space.Scale * (1f + ratio), MinScale(), MaxScale());
+            _space.Set(_space.Position, _space.Rotation, scale);
         }
 
         /// <summary>The scale it was placed at; place and turn stay.</summary>
@@ -398,22 +408,44 @@ namespace BeyondSight.Spatial
             _space.Set(_space.Position, _space.Rotation, InitialScale);
         }
 
-        /// <summary>Ends a manipulation and puts the battlefield back where it was when the gesture began.</summary>
+        /// <summary>One press of 左旋 or 右旋: the battlefield turns about the vertical, its place and scale kept.</summary>
+        public void RotateBy(float degrees)
+        {
+            Quaternion rotation = Quaternion.Euler(0f, degrees, 0f) * _space.Rotation;
+            Vector3 e = rotation.eulerAngles;
+            rotation = Quaternion.Euler(0f, e.y, 0f);
+            _space.Set(_space.Position, rotation, _space.Scale);
+        }
+
+        /// <summary>
+        /// The order 复位: the battlefield goes back to where a first placement puts it — a metre ahead of the eyes
+        /// on their plane, its far side away, at the scale it was first placed at — and stays there.
+        /// </summary>
+        public void Reset()
+        {
+            MoveMode = false;
+            EndDrag(cancel: true);
+            BeginPreview(Source?.Frame ?? new SpatialInputFrame(), keepPlace: false);
+            Confirm();
+        }
+
+        /// <summary>
+        /// The back key while nothing is dragged: a preview is left for the last placed battlefield. (A drag under
+        /// way is cancelled by StepMoving; the panels close by the interface.)
+        /// </summary>
         public void Cancel()
         {
-            if (State == PlacementState.Manipulating)
-            {
-                _space.Set(_base.Position, Quaternion.Euler(0f, _base.Yaw, 0f), _base.Scale);
-                Gesture.Reset();
-                Set(PlacementState.Placed);
-            }
-            else if (State == PlacementState.PlacementPreview && _wasPlaced)
+            if (State == PlacementState.PlacementPreview && _wasPlaced)
             {
                 // The preview is left for the last placed battlefield.
                 _space.Set(PreviewPosition, PreviewRotation, InitialScale);
                 Set(PlacementState.Placed);
             }
+            else if (State == PlacementState.Placed) MoveMode = false;
         }
+
+        float MinScale() => Mathf.Max(_config.MinScale, InitialScale * _config.MinScaleRatio);
+        float MaxScale() => Mathf.Min(_config.MaxScale, InitialScale * _config.MaxScaleRatio);
 
         void Set(PlacementState state)
         {
@@ -421,10 +453,5 @@ namespace BeyondSight.Spatial
             State = state;
             StateChanged?.Invoke(state);
         }
-    }
-
-    static class PoseExtensions
-    {
-        public static Ray ToRay(this Pose pose) => new Ray(pose.position, pose.rotation * Vector3.forward);
     }
 }

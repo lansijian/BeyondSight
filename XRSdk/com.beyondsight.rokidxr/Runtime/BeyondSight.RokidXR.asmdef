@@ -5,7 +5,8 @@
     "BeyondSight.Input",
     "BeyondSight.Runtime",
     "Rokid.Unity.XR",
-    "Unity.XR.Management"
+    "Unity.XR.Management",
+    "UnityEngine.UI"
   ],
   "includePlatforms": [
     "Android",

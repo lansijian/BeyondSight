@@ -318,6 +318,8 @@ namespace BeyondSight.Boot
             // -bsPost 0 switches it off for a comparison. Under -bsLook classic it is off unless -bsPost 1 asks for
             // it, as it was before (a first version of the switch left it on: Evidence/Look04_Q41_classic).
             _postOn = _classic ? ShotRunner.Arg("-bsPost") == "1" : ShotRunner.Arg("-bsPost") != "0";
+            // AR performance (AR03-H2, 2026-12-01): a spatial launch has its own economy — see the sun below.
+            if (LaunchContext.HasSpatialInput) _postOn = false;
             camData.renderPostProcessing = _postOn;
             // -bsCamHdr 0: a camera without HDR (the default keeps whatever the renderer allows).
             if (ShotRunner.Arg("-bsCamHdr") == "0") _cam.allowHDR = false;   // URP 14 reads the camera's own flag
@@ -354,6 +356,16 @@ namespace BeyondSight.Boot
             sun.intensity = Num("-bsSun", Dflt(1.6f, 1.15f));
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = Num("-bsShadow", Dflt(1.0f, 0.85f));
+            // AR performance (AR03-H2, 2026-12-01): on the Station Pro the battle drew 15-17 frames a second with the PC's
+            // look (the device's log of versions 4 and 5, gpu 98-99 %). The two per-frame costs that are the PC's and not
+            // the game's are left out of a spatial launch only: the sun's shadows and the post-processing of the look (tone
+            // mapping, the grade, vignette, occlusion). The probe that lights the metals is rendered once and stays. The
+            // PC keeps everything it had. What this gives on a device is to be read there, not said here.
+            if (LaunchContext.HasSpatialInput)
+            {
+                sun.shadows = LightShadows.None;
+                Debug.Log("[HOST] AR performance: no shadows from the sun, no post-processing, the realtime probe rendered once");
+            }
             _sun = sun;
             var sky = Resources.Load<Material>("Sky/BS_Sky");
             if (sky != null) sky.SetFloat("_Exposure", Num("-bsSkyExp", 0.75f));

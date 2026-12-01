@@ -1,4 +1,5 @@
-// The entry of the Rokid device build (AR02, 2026-11-30): the one object of the XR launch scene.
+// The entry of the Rokid device build (AR02, 2026-11-30; the Station Pro's controller since AR03-H2, 2026-12-01):
+// the one object of the XR launch scene.
 //
 // What it does, in order, before the game is made:
 //   AppRoot                          the application root, at the scene's origin (the battle frame)
@@ -8,18 +9,19 @@
 //         │                          everything read from the scene is brought to it, everything with a size in
 //         │                          real metres is a child of it (BattlefieldSpace, the contract).
 //         └─ RKCameraRig              the official rig of the SDK (its camera, its listener, its tracking)
-//   GesEventInput                    the SDK's gesture module, started with its own Initialize
-//   RokidSpatialInputSource          head and hands as ISpatialInputSource, in the room's metres, bound through
-//                                    LaunchContext
+//   RokidSpatialInputSource          the head and THE pointer as ISpatialInputSource, in the room's metres, bound
+//                                    through LaunchContext
 //   XRSessionController              started (or left to XR Management when that starts the loader itself)
-// and then BootEntry.StartGame(): the whole game, seen through the rig's camera.
+// and then BootEntry.StartGame(): the whole game, seen through the rig's camera. In Start — after the game has
+// made its camera the main camera — the SDK's 3DoF module of the Station Pro is started under the anchor root: the
+// official ray and cursor, the confirm key, the back key (RokidSpatialInputSource.StartModule). There are no hands in
+// this build: the SDK's gesture module is never initialised (AR03-H2).
 //
 // When the XR runtime fails, nothing falls back to the desktop: the game still starts on the rig's camera
 // (or on nothing, when the rig is missing), the failure is logged as [XR] FAILED with its reason, and a
-// text in front of the camera says it. Never run on a device: STATIC VERIFIED only.
+// text in front of the camera says it.
 using System;
 using BeyondSight.Boot;
-using Rokid.UXR.Interaction;
 using UnityEngine;
 
 namespace BeyondSight.XR
@@ -48,27 +50,9 @@ namespace BeyondSight.XR
             Camera camera = rig != null ? rig.GetComponentInChildren<Camera>(true) : null;
             if (camera == null) Debug.LogError("[XR] FAILED: the official RKCameraRig prefab or its camera was not found (is com.rokid.xr.unity in this project?)");
 
-            // The gesture module, started the way the SDK starts it: it makes its own hand object.
-            GesEventInput ges = null;
-            GameObject gesPrefab = Resources.Load<GameObject>("Prefabs/RKInput/GesEventInput");
-            if (gesPrefab != null)
-            {
-                GameObject go = Instantiate(gesPrefab, anchor);
-                go.name = "GesEventInput";
-                ges = go.GetComponent<GesEventInput>();
-                if (ges != null)
-                {
-                    try { ges.Initialize(anchor); }
-                    catch (Exception e) { Debug.LogError("[XR] the gesture module did not initialise: " + e.Message); }
-                }
-                if (ges == null) Debug.LogError("[XR] FAILED: GesEventInput component missing on the SDK's prefab");
-            }
-            else Debug.LogError("[XR] FAILED: the SDK's gesture input prefab was not found (Prefabs/RKInput/GesEventInput)");
-
             bool android = Application.platform == RuntimePlatform.Android;
-            // The SDK's poses are scene coordinates; the source brings them to the room through the rig's parent.
-            // That the SDK's hand data are scene coordinates is the unconfirmed part (RokidSpatialInputSource).
-            Source = new RokidSpatialInputSource(ges, rigPlacement, camera != null ? camera.transform : null, null, android);
+            // The SDK's ray is a scene pose; the source brings it to the room through the rig's parent, like the head.
+            Source = new RokidSpatialInputSource(rigPlacement, camera != null ? camera.transform : null, android);
             Session = new XRSessionController();
             bool started = Session.Start();
             LaunchContext.Bind(camera, rigPlacement, appRoot, Source, "XR session " + Session.Describe());
@@ -76,7 +60,16 @@ namespace BeyondSight.XR
             BootEntry.StartGame();
 
             if (!started || camera == null) ShowFailure(camera, Session.Describe());
-            else Debug.Log("[XR] started: " + Session.Describe() + " | gesture module " + (ges != null) + " | camera " + (camera != null));
+            else Debug.Log("[XR] started: " + Session.Describe() + " | camera " + (camera != null));
+            _anchor = anchor;
+        }
+
+        Transform _anchor;
+
+        void Start()
+        {
+            // The module's Awake reads the camera rig of the main camera: that camera is the game's now (Host.Awake).
+            Source.StartModule(_anchor);
         }
 
         void Update()

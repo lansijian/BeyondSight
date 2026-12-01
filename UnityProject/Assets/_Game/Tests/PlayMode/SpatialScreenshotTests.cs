@@ -24,7 +24,6 @@ namespace BeyondSight.Tests
         [UnitySetUp]
         public IEnumerator Before()
         {
-            SpatialBattlefieldView.Proxies = false;
             ShotRunner.SetTestArg("-bsSound", "0");
             yield return null;
             yield return null;
@@ -62,7 +61,6 @@ namespace BeyondSight.Tests
             LaunchContext.Reset();
             InputRouter.Reset();
             BattlefieldSpace.Uninstall();
-            SpatialBattlefieldView.Proxies = true;
             ShotRunner.ClearTestArgs();
         }
 
@@ -74,8 +72,8 @@ namespace BeyondSight.Tests
         {
             Vector3 o = LaunchContext.SpatialInput.Frame.Head.Position + new Vector3(0.06f, -0.08f, 0.02f);
             Quaternion look = Quaternion.LookRotation((pointInRoom - o).normalized);
-            _buf.SetHandTracked(Handedness.Right, true, Time.timeAsDouble);
-            _buf.SetHandPose(Handedness.Right, o, o, new Pose(o, look), true, Time.timeAsDouble);
+            _buf.SetPointerTracked(true, TrackingState.Tracking, Time.timeAsDouble);
+            _buf.SetRay(new Pose(o, look), true, Time.timeAsDouble);
             yield return null;
             yield return null;
         }
@@ -88,11 +86,12 @@ namespace BeyondSight.Tests
             string pressed = null;
             System.Action<ArPanel, string> on = (p, n) => pressed = n;
             _ui.Pressed += on;
-            _buf.SetPinching(Handedness.Right, true);
+            _buf.SetPrimary(true);
+            yield return null; yield return null;
+            _buf.SetPrimary(false);
             float until = Time.realtimeSinceStartup + 4f;
             while (pressed == null && Time.realtimeSinceStartup < until) yield return null;
             _ui.Pressed -= on;
-            _buf.SetPinching(Handedness.Right, false);
             yield return null;
             yield return null;
             Assert.That(pressed, Is.EqualTo(name));
@@ -101,10 +100,11 @@ namespace BeyondSight.Tests
         IEnumerator Pick(bool isPad, int index)
         {
             yield return Aim(_view.Controller.Space.LocalToWorld(isPad ? SpatialTarget.Pad(index) : SpatialTarget.Gate(index)));
-            _buf.SetPinching(Handedness.Right, true);
+            _buf.SetPrimary(true);
+            yield return null; yield return null;
+            _buf.SetPrimary(false);
             float until = Time.realtimeSinceStartup + 4f;
             while (Time.realtimeSinceStartup < until && !(isPad ? _ui.ContextTarget.HasValue : _ui.RiftForced)) yield return null;
-            _buf.SetPinching(Handedness.Right, false);
             yield return null;
             yield return null;
         }
@@ -144,7 +144,7 @@ namespace BeyondSight.Tests
             Shoot("01_放置战场_模拟器");
 
             // 2. Placed, two guards set by hand, the console and a pad's panel open.
-            yield return Press("Placement", "placeConfirm");
+            yield return Press("Orders", "placeConfirm");
             yield return Pick(true, 0);
             yield return Press("Context", "deploy0");
             yield return Pick(true, 4);

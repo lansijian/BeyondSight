@@ -2676,6 +2676,9 @@ namespace BeyondSight.Battle
             // -bsHud 0 draws no interface at all: for the performance probe, to see what the interface costs on its
             // own. Not a way to play: nothing can be clicked.
             if (ShotRunner.HudOff) return;
+            // A spatial launch draws its interface in the room (Ar/ArBattleInterface.cs): the screen's is not drawn on a
+            // device, where it only crowded the corner of the view over the passthrough (AR03-H2, 2026-12-01).
+            if (Boot.LaunchContext.HasSpatialInput) return;
             ModalMouse();                     // while the settings or the pause panel is up, the mouse reaches nothing outside them
             DragEvents();                     // the drag of a guard reads the mouse before anything is drawn (BattleController.Drag.cs)
             bool timed = _traceGuiLeft > 0 || _phases != null;

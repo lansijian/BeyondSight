@@ -28,8 +28,8 @@ namespace BeyondSight.XR.Editor
     {
         public const string ScenePath = "Assets/_Game/Scenes/XRLaunch.unity";
         public const string PackageName = "com.beyondsight.game";
-        public const string VersionName = "0.3.2-device-test";
-        public const int VersionCode = 5;
+        public const string VersionName = "0.3.3-controller-test";
+        public const int VersionCode = 6;
         /// <summary>The SDK's own switch between its two native libraries (com.rokid.xr.unity Runtime/ApiConstants.cs).</summary>
         public const string RokidOpenXRDefine = "USE_ROKID_OPENXR";
         /// <summary>What the spatial markers are drawn with (SpatialBattlefieldView.MakeMaterials).</summary>
@@ -49,7 +49,8 @@ namespace BeyondSight.XR.Editor
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, PackageName);
             // The device builds of 2026-12-01. The code rises with every build: 1 was the first APK of AR02, 2 the first
             // candidate of AR03, 3 its candidate (the first on a device), 4 and 5 the bootstrap fixes after that device
-            // test (4: the window setup and the SDK's define; 5: the markers' shader).
+            // test (4: the window setup and the SDK's define; 5: the markers' shader); 6 is the build with the Station Pro's controller
+            // in place of the hands (AR03-H2).
             PlayerSettings.bundleVersion = VersionName;
             PlayerSettings.Android.bundleVersionCode = VersionCode;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel28;
@@ -151,15 +152,19 @@ namespace BeyondSight.XR.Editor
             MethodInfo refresh = packageType.GetMethod("UnityEngine.XR.OpenXR.IPackageSettings.RefreshFeatureSets", BindingFlags.Instance | BindingFlags.NonPublic);
             if (refresh != null) refresh.Invoke(package, null);
 
-            // Rokid's five are the features whose class is Rokid's; Unity's HandTracking is the subsystem its
-            // aim feature reads. OpenXRFeature has no id member: the id is the FeatureId of the subclass.
+            // What a Station Pro plays with: Rokid's features except the two of hand tracking, and not Unity's HandTracking
+            // (the subsystem the hand features read). The game has no hands since AR03-H2 (2026-12-01): the Station's 3DoF
+            // controller is its pointer, through RokidControllerProfile. OpenXRFeature has no id member: the id is the
+            // FeatureId of the subclass.
             Func<OpenXRSettings, List<string>> decide = s =>
             {
                 var l = new List<string>();
                 foreach (OpenXRFeature f in s.GetFeatures<OpenXRFeature>())
                 {
-                    bool rokid = f.GetType().Name.IndexOf("Rokid", StringComparison.OrdinalIgnoreCase) >= 0;
-                    bool want = rokid || f.GetType().Name == "HandTracking";
+                    string featureName = f.GetType().Name;
+                    bool rokid = featureName.IndexOf("Rokid", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool hand = featureName.IndexOf("Hand", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool want = rokid && !hand;
                     f.enabled = want;
                     l.Add((want ? "ON  " : "off ") + f.GetType().Name);
                 }

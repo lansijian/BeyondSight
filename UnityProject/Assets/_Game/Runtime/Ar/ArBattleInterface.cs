@@ -1,14 +1,20 @@
-// The battle's interface in the room (AR03, 2026-11-30): Unity's own uGUI with TextMeshPro, in world space,
-// hit by the hand's ray. On a spatial launch it stands in place of what the PC draws on the screen.
+// The battle's interface in the room (AR03, 2026-11-30; the pointer's click and drag since AR03-H2, 2026-12-01): Unity's
+// own uGUI with TextMeshPro, in world space, hit by the pointer's ray. On a spatial launch it stands in place of what
+// the PC draws on the screen.
 //
-// Where it stands: every panel is a world-space canvas under the rig placement (BattlefieldSpace, rule 2),
-// so it has its size in real metres whatever the battlefield's scale, and its local position is a
-// tracking-space value.
+// Where it stands: every panel is a world-space canvas under the rig placement (BattlefieldSpace, rule 2), so it
+// has its size in real metres whatever the battlefield's scale, and its local position is a tracking-space value.
 //
-// How it is used: nothing here needs a keyboard or a mouse. A hand's ray over a button lights it; keeping
-// the pinch on it for the controller's ConfirmSeconds fills it and presses it — the time two hands take to
-// begin a manipulation, so a pinch that turns into a two-hand gesture presses nothing. While a panel is
-// under the ray, the pad behind it is not picked (SpatialBattlefieldView asks this first).
+// How it is used: nothing here needs a keyboard or a mouse. The pointer is the Station Pro's controller ray on a
+// device and the mouse in the simulator, and it is used the way a mouse is:
+//   a button under the ray lights up; the button is pressed when the primary button goes down on it and let go
+//   while it is still under the ray — one press, one order;
+//   a guard card that is pressed and carried away is dragged: the hologram of the guard and its range follow the
+//   ray, and the release on a pad deploys it there (the rules refuse an illegal place and spend nothing);
+//   the cancel key (back) lets go of what was under way, one thing at a time; a pointer that stops tracking cancels
+//   a drag.
+// The held pinch of AR03 (0.15 s to confirm) is gone. While a panel is under the ray, the pad behind it is not
+// picked (SpatialBattlefieldView asks this first).
 //
 // What it may do: only what BattleController.Spatial exposes; every order goes through the rules.
 using System;
@@ -25,13 +31,13 @@ namespace BeyondSight.Ar
 {
     public sealed class ArBattleInterface : MonoBehaviour
     {
-        /// <summary>The panel under the active hand's ray in this frame (null: none).</summary>
+        /// <summary>The panel under the pointer's ray in this frame (null: none).</summary>
         public ArPanel Hovered { get; private set; }
 
         /// <summary>The name of that button.</summary>
         public string HoveredButton => _hoverButton != null ? _hoverButton.Name : null;
 
-        /// <summary>True when a button stands under the active hand's ray.</summary>
+        /// <summary>True when a button stands under the pointer's ray.</summary>
         public bool UnderRay { get; private set; }
 
         /// <summary>How far along the ray that button stands, in real metres; infinite when none does.</summary>
@@ -56,12 +62,21 @@ namespace BeyondSight.Ar
         public bool RiftForced => _riftForced;
 
         /// <summary>
-        /// The guard card that is chosen (-1: none). While one is chosen, a pinch held on an empty pad sets that
-        /// guard there at once — select the guard, point at the pad, pinch — and the card stays chosen for the next.
-        /// Pressing the chosen card again lets the choice go.
+        /// The guard card that is chosen (-1: none). While one is chosen, a click on an empty pad sets that guard
+        /// there at once — click the card, point at the pad, click — and the card stays chosen for the next pad.
+        /// Clicking the chosen card again lets the choice go.
         /// </summary>
         public int ArmedCard => _armedCard;
         int _armedCard = -1;
+
+        /// <summary>A guard card is being dragged by the ray: the hologram follows it until the release.</summary>
+        public bool DraggingCard => _dragging;
+
+        /// <summary>For tests and the overlay: the drag's verdict for the pad under the ray (-1: over no pad).</summary>
+        public int DragVerdict => _dragging ? _dragVerdict : -1;
+
+        /// <summary>For tests: how many drops released a guard on a pad (legal or not).</summary>
+        public int Drops { get; private set; }
 
         /// <summary>A button was pressed: its panel and its name (for a sound, or a test).</summary>
         public event Action<ArPanel, string> Pressed;
@@ -75,13 +90,16 @@ namespace BeyondSight.Ar
         SpatialTarget? _contextTarget;
         SpatialTarget? _riftTarget;
         bool _riftForced;
-        bool _placementHidden;
-        ArButton _hoverButton;
-        double _holdStart = -1.0;
+        ArButton _hoverButton, _pressButton;
+        Pose _pressRay;
         bool _modalWasOpen;
         Vector3 _modalAt;
         Vector3 _trayAt;
         bool _traySet, _trayFollowing;
+        int _cardDrag = -1;            // the card that was pressed (it becomes a drag when the ray carries it away)
+        bool _dragging;
+        int _dragVerdict;
+        string _dragLine = "";
 
         // console
         ArButton _start, _pause;
@@ -103,9 +121,9 @@ namespace BeyondSight.Ar
         readonly ArButton[] _choose = new ArButton[3];
         readonly TMP_Text[] _chooseText = new TMP_Text[3];
         ArButton _skip, _again;
-        // placement
+        // the battlefield's orders
         TMP_Text _placeText;
-        ArButton _placeConfirm, _placeAgain, _placeScale, _placeCancel, _restart;
+        ArButton _placeConfirm, _placeAgain, _placeReset, _move, _zoomIn, _zoomOut, _rotLeft, _rotRight, _restart;
 
         void Awake()
         {
@@ -117,12 +135,12 @@ namespace BeyondSight.Ar
             _context = MakePanel("Context", 26f, 15f);
             _rift = MakePanel("Rift", 32f, 15f);
             _modal = MakePanel("Modal", 54f, 22f);
-            _placement = MakePanel("Placement", 52f, 7f);
+            _placement = MakePanel("Orders", 52f, 9.6f);
             BuildConsole();
             BuildContext();
             BuildRift();
             BuildModal();
-            BuildPlacement();
+            BuildOrders();
             _order.Add(_modal); _order.Add(_placement); _order.Add(_context); _order.Add(_rift); _order.Add(_console);
         }
 
@@ -135,7 +153,7 @@ namespace BeyondSight.Ar
 
         // ---- one frame ----
 
-        /// <summary>Draws the state of the battle and resolves the hand's ray. Called before the controller steps.</summary>
+        /// <summary>Draws the state of the battle and reads the pointer's button. Called before the controller steps.</summary>
         public void Step(SpatialInputFrame frame, SpatialBattlefieldController controller, double now)
         {
             Controller = controller;
@@ -144,17 +162,9 @@ namespace BeyondSight.Ar
             ArSnapshot s = _battle.ArSnapshot();
             Snapshot = s;
             PlacementState state = controller.State;
-            bool preview = state == PlacementState.PlacementPreview || state == PlacementState.WaitingForTracking || state == PlacementState.TrackingLost;
-            bool placed = state == PlacementState.Placed || state == PlacementState.Manipulating || state == PlacementState.Recovery;
-            bool working = controller.Gesture.BlocksSingleHand || state == PlacementState.Manipulating;
-            if (preview) _placementHidden = false;
+            bool preview = IsPreview(state);
+            bool placed = state == PlacementState.Placed || state == PlacementState.Moving || state == PlacementState.Recovery;
 
-            // Two hands take the battlefield: what was selected is let go, so nothing is ordered by accident.
-            if (working && (_contextTarget.HasValue || _riftTarget.HasValue || _riftForced || _armedCard >= 0))
-            {
-                _contextTarget = null; _riftTarget = null; _riftForced = false; _armedCard = -1;
-                if (s.PendingSlot >= 0 || s.RiftEntry >= 0 || s.RiftExit >= 0) _battle.ArCancel();
-            }
             bool modal = s.Finished || s.UpgradeOpen;
             if (modal)
             {
@@ -165,11 +175,12 @@ namespace BeyondSight.Ar
                         + Vector3.down * 0.12f;
                 }
                 _modalWasOpen = true;
+                if (_dragging) CancelCardDrag();
             }
             else _modalWasOpen = false;
 
             _modal.Visible = modal;
-            _placement.Visible = !modal && (preview || (placed && !_placementHidden));
+            _placement.Visible = !modal && (preview || placed);
             _console.Visible = placed && !modal;
             _context.Visible = placed && !modal && !s.Paused && _contextTarget.HasValue;
             _rift.Visible = placed && !modal && !s.Paused && (_riftTarget.HasValue || _riftForced);
@@ -178,17 +189,16 @@ namespace BeyondSight.Ar
             DrawContext(s);
             DrawRift(s);
             DrawModal(s, modal);
-            DrawPlacement(s, controller, frame.Head.Tracked);
+            DrawOrders(s, controller, frame.Head.Tracked);
             PlacePanels(frame, controller, s);
 
             // ---- the ray ----
-            // No head tracking, or two hands at work (or about to be): no press, and a hold under way is dropped.
-            HandState hand = frame.Hand(controller.Gesture.ActiveHand);
-            bool blocked = !frame.Head.Tracked || frame.BothPinching || working;
+            PointerState p = frame.Pointer;
+            bool blocked = !frame.Head.Tracked;
             ArButton hit = null;
-            if (!blocked && hand.Tracked && hand.RayValid)
+            if (!blocked && p.Tracked && p.RayValid)
             {
-                Ray ray = hand.AimPose.ToRay();
+                Ray ray = p.ToRay();
                 foreach (ArPanel panel in _order)
                 {
                     if (!panel.Visible) continue;
@@ -196,40 +206,133 @@ namespace BeyondSight.Ar
                     if (hit != null) { UnderRayDistance = panel.HitDistance; break; }
                 }
             }
-            if (hit != _hoverButton)
-            {
-                if (_hoverButton != null) _hoverButton.Progress(0f);
-                _hoverButton = hit;
-                _holdStart = -1.0;
-            }
+            _hoverButton = hit;
             Hovered = _hoverButton != null ? _hoverButton.Panel : null;
             UnderRay = _hoverButton != null;
             if (_hoverButton == null) UnderRayDistance = float.PositiveInfinity;
-            float progress = 0f;
-            if (_hoverButton != null && _hoverButton.Enabled && _hoverButton.Show)
+            bool usable = _hoverButton != null && _hoverButton.Enabled && _hoverButton.Show;
+
+            // ---- the button: press, hold, release ----
+            // A pointer that stops tracking or giving a ray cancels what was under way (its release, if reported, is not
+            // a click nor a drop). The cancel key lets go one thing at a time.
+            if (blocked || !p.Tracked || !p.RayValid)
             {
-                if (hand.Pinching)
+                if (_dragging) CancelCardDrag();
+                _pressButton = null; _cardDrag = -1;
+            }
+            else
+            {
+                if (p.PrimaryDown)
                 {
-                    if (_holdStart < 0.0) _holdStart = now;
-                    progress = Mathf.Clamp01((float)((now - _holdStart) / Mathf.Max(0.01f, controller.ConfirmSeconds)));
-                    if (progress >= 1f)
+                    _pressButton = usable ? _hoverButton : null;
+                    _pressRay = p.Ray;
+                    _cardDrag = _pressButton != null ? CardIndex(_pressButton) : -1;
+                }
+                if (!_dragging && _cardDrag >= 0 && p.PrimaryHeld && Carried(p.Ray, _pressRay, controller))
+                {
+                    _dragging = true;
+                    _dragVerdict = -1;
+                    _contextTarget = null; _riftTarget = null; _riftForced = false; _armedCard = -1;
+                    _battle.ArCancel();
+                }
+                if (p.Cancel) CancelOneLevel();
+                if (p.PrimaryUp)
+                {
+                    if (_dragging) DropCardDrag(controller);
+                    else if (_pressButton != null && _hoverButton == _pressButton && usable)
                     {
-                        ArButton button = _hoverButton;
-                        _holdStart = -1.0;
-                        progress = 0f;
+                        // One press, one order: the release on the button that was pressed.
+                        ArButton button = _pressButton;
+                        _pressButton = null;
                         button.Press?.Invoke();
                         Pressed?.Invoke(button.Panel, button.Name);
                     }
+                    _pressButton = null; _cardDrag = -1;
                 }
-                else _holdStart = -1.0;
             }
             foreach (ArPanel panel in _order)
                 foreach (ArButton button in panel.Buttons)
                 {
-                    button.SetHover(!blocked && button == _hoverButton);
-                    if (button == _hoverButton) button.Progress(progress);
+                    button.SetHover(!blocked && button == _hoverButton && button.Enabled && button.Show);
                     button.Paint();
                 }
+        }
+
+        /// <summary>After the controller stepped (its Hover is this frame's): the drag's hologram and range follow the ray.</summary>
+        public void LateStep(SpatialInputFrame frame, SpatialBattlefieldController controller)
+        {
+            if (!_dragging || _battle == null) return;
+            PointerState p = frame.Pointer;
+            int slot = controller.Hover.HasValue && controller.Hover.Value.IsPad ? controller.Hover.Value.Index : -1;
+            _dragVerdict = _battle.ArDragShow(_cardDrag, slot, Ground(frame, controller));
+            _dragLine = _battle.ArDragCost(_cardDrag) + (slot < 0 ? " · 把它带到塔位上松开"
+                : _dragVerdict == 0 ? " · 松开部署" : " · " + _battle.ArDragVerdict(_cardDrag, _dragVerdict));
+        }
+
+        /// <summary>Where the ray meets the horizontal plane through the battlefield (scene coordinates): the hologram's ground.</summary>
+        Vector3 Ground(SpatialInputFrame frame, SpatialBattlefieldController controller)
+        {
+            Ray ray = frame.Pointer.ToRay();
+            float y = controller.Space.Position.y;
+            if (Mathf.Abs(ray.direction.y) > 0.02f)
+            {
+                float t = (y - ray.origin.y) / ray.direction.y;
+                if (t > 0f && t < 10f) return controller.Space.ToScene(ray.origin + ray.direction * t);
+            }
+            return controller.Space.ToScene(ray.origin + ray.direction * 1.5f);
+        }
+
+        int CardIndex(ArButton button)
+        {
+            for (int i = 0; i < _card.Length; i++) if (button == _card[i]) return i;
+            return -1;
+        }
+
+        /// <summary>A press on a card becomes a drag when the ray has been carried off where it was pressed.</summary>
+        bool Carried(Pose now, Pose then, SpatialBattlefieldController controller)
+        {
+            Vector3 a = then.rotation * Vector3.forward, b = now.rotation * Vector3.forward;
+            return Vector3.Angle(a, b) > controller.DragStartDegrees || Vector3.Distance(now.position, then.position) > controller.DragStartMetres;
+        }
+
+        void DropCardDrag(SpatialBattlefieldController controller)
+        {
+            int type = _cardDrag, slot = controller.Hover.HasValue && controller.Hover.Value.IsPad ? controller.Hover.Value.Index : -1;
+            _dragging = false;
+            _dragLine = "";
+            _battle.ArDragHide();
+            if (slot < 0) return;                                   // open ground or a panel: nothing happens, nothing is spent
+            Drops++;
+            if (_battle.ArDeploy(type, slot)) _armedCard = type;    // the rules took the crystals; the card stays chosen, as on the PC
+        }
+
+        void CancelCardDrag()
+        {
+            _dragging = false;
+            _dragLine = "";
+            if (_battle != null) _battle.ArDragHide();
+        }
+
+        /// <summary>The cancel key: lets go of what is under way, the first of these that is.</summary>
+        void CancelOneLevel()
+        {
+            ArSnapshot s = Snapshot;
+            if (s != null && (s.Finished || s.UpgradeOpen)) return;   // the cards of the result or of the upgrade are the only orders then
+            if (_dragging) { CancelCardDrag(); return; }
+            if (Controller != null && Controller.MoveMode) { Controller.SetMoveMode(false); return; }
+            if (_contextTarget.HasValue) { CloseContext(); return; }
+            if (_riftTarget.HasValue || _riftForced) { CloseRift(); return; }
+            if (_armedCard >= 0) { _armedCard = -1; _battle.ArCancel(); return; }
+            if (Controller != null) Controller.Cancel();
+        }
+
+        /// <summary>The battlefield is taken by a drag, replaced or reset: what was selected is let go, so nothing is ordered by accident.</summary>
+        public void LetGo()
+        {
+            if (_dragging) CancelCardDrag();
+            _contextTarget = null; _riftTarget = null; _riftForced = false; _armedCard = -1;
+            _pressButton = null; _cardDrag = -1;
+            if (_battle != null) _battle.ArCancel();
         }
 
         // ---- where the panels stand (tracking space) ----
@@ -276,12 +379,14 @@ namespace BeyondSight.Ar
             }
             // The modal panel stands where it opened and turns to the player.
             if (_modal.Visible) _modal.Place(_modalAt, head, k, 8f);
-            // The placement orders: where the tray will be while the battlefield follows the ray (nothing else is shown
-            // then); up and to the left once it is placed, so that they never stand between the eyes and the tray.
-            bool preview = controller.State == PlacementState.PlacementPreview || controller.State == PlacementState.WaitingForTracking
-                || controller.State == PlacementState.TrackingLost;
-            _placement.Place(preview ? _trayAt : head.Position + forward * 0.75f - right * 0.40f + Vector3.up * 0.12f, head, k, preview ? 52f : 10f);
+            // The battlefield's orders: where the tray will be while the battlefield follows the ray (nothing else is
+            // shown then); up and to the left once it is placed, so that they never stand between the eyes and the tray.
+            _placement.Place(IsPreview(controller.State) ? _trayAt : head.Position + forward * 0.75f - right * 0.40f + Vector3.up * 0.12f, head, k,
+                IsPreview(controller.State) ? 52f : 10f);
         }
+
+        static bool IsPreview(PlacementState state) => state == PlacementState.PlacementPreview || state == PlacementState.WaitingForTracking
+            || state == PlacementState.TrackingLost;
 
         /// <summary>How much larger a panel makes itself at a distance, so that it keeps its size in the view: 1 at 90 cm, 2.2 far away.</summary>
         static float Far(HeadPoseState head, Vector3 at) => Mathf.Clamp(Vector3.Distance(head.Position, at) / 0.9f, 1f, 2.2f);
@@ -332,7 +437,7 @@ namespace BeyondSight.Ar
                 _card[i].SetText(g.Name + "  <size=80%>" + g.Cost + "</size>");
                 _card[i].Sub(g.Text);
                 _card[i].Enabled = !s.Paused && g.Affordable;
-                _card[i].Chosen = _armedCard == i;
+                _card[i].Chosen = _armedCard == i || (_dragging && _cardDrag == i);
                 int typeOfCard = i;   // a for loop's variable is one variable: the lambda must keep this card's number
                 _card[i].Press = () => CardPressed(typeOfCard);
             }
@@ -343,8 +448,8 @@ namespace BeyondSight.Ar
         {
             ArSnapshot s = Snapshot;
             if (s == null) return;
-            // A card chooses the guard: the next pad that is picked gets it. Pressing the chosen card again lets the choice go.
-            if (_armedCard == type) { _armedCard = -1; return; }   // the chosen card, pressed again: the choice is let go
+            // A card chooses the guard: the next pad that is clicked gets it. Clicking the chosen card again lets the choice go.
+            if (_armedCard == type) { _armedCard = -1; return; }   // the chosen card, clicked again: the choice is let go
             _armedCard = type;
             _contextTarget = null;
             _battle.ArSelectGuard(type);
@@ -352,15 +457,17 @@ namespace BeyondSight.Ar
 
         string Hint(ArSnapshot s)
         {
+            if (_dragging) return _dragLine;
             if (s.Toast != null) return s.Toast;
-            if (s.Paused) return "已暂停 · 指向“继续”并捏合";
-            if (_armedCard >= 0 && _armedCard < s.Guards.Length) return "已选 " + s.Guards[_armedCard].Name + " · 指向空塔位捏合即部署 · 再捏一次卡片取消";
+            if (s.Paused) return "已暂停 · 点击“继续”";
+            if (Controller != null && Controller.MoveMode) return "移动战场 · 射线指向战场，按住确认键拖动，松开即固定 · 返回键或再点“移动”结束";
+            if (_armedCard >= 0 && _armedCard < s.Guards.Length) return "已选 " + s.Guards[_armedCard].Name + " · 射线指向空塔位点击即部署 · 再点一次卡片取消";
             if (s.LinkCooldownLeft > 0f && !s.LinkActive) return "裂隙冷却 " + Mathf.CeilToInt(s.LinkCooldownLeft) + " 秒";
             if (s.Phase == RunPhase.Prep && s.Wave == 0 && NoGuards(s))
-                return "指向守卫卡片捏合选择 · 指向塔位捏合部署 · 双手捏合可移动战场 · 然后开始潮汐";
+                return "点击守卫卡片选中，再点击塔位部署 · 或按住卡片拖到塔位上松开 · 然后开始潮汐";
             if (s.Phase == RunPhase.Prep && NoGuards(s) && s.Crystals < 35) return "晶石不足 · 开始下一潮赢回晶石";
             if (s.Phase == RunPhase.Prep) return "整备 · 补塔或开启裂隙 · 然后开始潮汐";
-            if (s.Phase == RunPhase.Wave) return s.LinkActive ? "裂隙已开 · 敌人正被改道" : "指向门捏合可开启裂隙，把敌人改道";
+            if (s.Phase == RunPhase.Wave) return s.LinkActive ? "裂隙已开 · 敌人正被改道" : "点击门可开启裂隙，把敌人改道";
             return " ";
         }
 
@@ -406,7 +513,7 @@ namespace BeyondSight.Ar
             else
             {
                 _ctxTitle.text = "塔位 " + (slot + 1) + " · 空位";
-                _ctxText.text = "捏合一张卡片，把守卫部署在这里";
+                _ctxText.text = "点击一张卡片，把守卫部署在这里";
             }
             ArFills.SetFill(_ctxBar, info.Occupied ? info.Hp01 : info.Unlocked ? 1f : 0f);
             for (int i = 0; i < 3; i++)
@@ -470,7 +577,7 @@ namespace BeyondSight.Ar
                 _chooseText[i] = _modal.Text("chooseText" + i, 1.2f + i * 17.6f, 4.8f, 15.8f, 10f, 1.4f, ArTheme.Paper, TextAlignmentOptions.TopLeft);
             }
             _skip = _modal.Button("skip", "跳过强化", 0.6f, 0.6f, 16f, 3.2f, ArTheme.InkLight, () => _battle.ArSkipUpgrade());
-            _again = _modal.Button("again", "再玩一次", 19f, 0.6f, 34.4f, 3.2f, ArTheme.Bronze, () => { ClearSelection(); _armedCard = -1; _battle.ArRestart(); });
+            _again = _modal.Button("again", "再玩一次", 19f, 0.6f, 34.4f, 3.2f, ArTheme.Bronze, () => { LetGo(); _battle.ArRestart(); });
         }
 
         void DrawModal(ArSnapshot s, bool modal)
@@ -482,7 +589,7 @@ namespace BeyondSight.Ar
             _modalText.text = result
                 ? "界核 " + s.CoreHp + " / " + s.CoreMaxHp + "    击杀 " + s.Kills + "    改道 " + s.Redirects + "    损失守卫 " + s.GuardsLost
                     + (string.IsNullOrEmpty(s.ResultText) ? "" : "\n" + s.ResultText)
-                : "三选一 · 指向卡片并捏合确认";
+                : "三选一 · 点击卡片确认";
             _again.Show = result;
             _skip.Show = !result;
             for (int i = 0; i < 3; i++)
@@ -496,48 +603,53 @@ namespace BeyondSight.Ar
             }
         }
 
-        // ---- the placement orders ----
+        // ---- the battlefield's orders ----
 
-        void BuildPlacement()
+        void BuildOrders()
         {
             _placement.Back(ArTheme.Ink);
-            _placeText = _placement.Text("placeText", 0.6f, 3.6f, 51f, 3.0f, 1.55f, ArTheme.Paper, TextAlignmentOptions.Left);
-            _placeConfirm = _placement.Button("placeConfirm", "确认放置", 0.6f, 0.4f, 12f, 2.8f, ArTheme.Bronze, () => Controller.Confirm());
-            _placeAgain = _placement.Button("placeAgain", "重新放置", 0.6f, 0.4f, 11.8f, 2.8f, ArTheme.InkLight, () => { ClearSelection(); Controller.Replace(); });
-            _placeScale = _placement.Button("placeScale", "恢复尺度", 13.0f, 0.4f, 11.8f, 2.8f, ArTheme.InkLight, () => Controller.ResetScale());
-            _restart = _placement.Button("restart", "重新开始", 25.4f, 0.4f, 12.6f, 2.8f, ArTheme.InkLight, () => { ClearSelection(); _armedCard = -1; _battle.ArRestart(); });
-            _placeCancel = _placement.Button("placeCancel", "收起", 39.0f, 0.4f, 12.4f, 2.8f, ArTheme.InkLight, () => _placementHidden = true);
+            _placeText = _placement.Text("placeText", 0.6f, 6.6f, 50.8f, 2.8f, 1.5f, ArTheme.Paper, TextAlignmentOptions.Left);
+            // While the battlefield follows the ray: one order.
+            _placeConfirm = _placement.Button("placeConfirm", "确认放置", 0.6f, 0.6f, 50.8f, 5.4f, ArTheme.Bronze, () => Controller.Confirm());
+            // Once it is placed: the move, the scale and the turn of the battlefield, then its places again.
+            _move = _placement.Button("move", "移动", 0.6f, 3.6f, 10f, 2.4f, ArTheme.InkLight, () => Controller.SetMoveMode(!Controller.MoveMode));
+            _zoomIn = _placement.Button("zoomIn", "放大", 10.9f, 3.6f, 10f, 2.4f, ArTheme.InkLight, () => Controller.ScaleBy(Controller.ScaleStep));
+            _zoomOut = _placement.Button("zoomOut", "缩小", 21.2f, 3.6f, 10f, 2.4f, ArTheme.InkLight, () => Controller.ScaleBy(-Controller.ScaleStep));
+            _rotLeft = _placement.Button("rotLeft", "左旋", 31.5f, 3.6f, 10f, 2.4f, ArTheme.InkLight, () => Controller.RotateBy(-Controller.RotateStep));
+            _rotRight = _placement.Button("rotRight", "右旋", 41.8f, 3.6f, 9.6f, 2.4f, ArTheme.InkLight, () => Controller.RotateBy(Controller.RotateStep));
+            _placeAgain = _placement.Button("placeAgain", "重新放置", 0.6f, 0.6f, 16.8f, 2.4f, ArTheme.InkLight, () => { LetGo(); Controller.Replace(); });
+            _placeReset = _placement.Button("placeReset", "复位", 17.7f, 0.6f, 16.8f, 2.4f, ArTheme.InkLight, () => { LetGo(); Controller.Reset(); });
+            _restart = _placement.Button("restart", "重新开始", 34.8f, 0.6f, 16.6f, 2.4f, ArTheme.InkLight, () => { LetGo(); _battle.ArRestart(); });
         }
 
-        void DrawPlacement(ArSnapshot s, SpatialBattlefieldController controller, bool headTracked)
+        void DrawOrders(ArSnapshot s, SpatialBattlefieldController controller, bool headTracked)
         {
             if (!_placement.Visible) return;
-            bool preview = controller.State == PlacementState.PlacementPreview || controller.State == PlacementState.WaitingForTracking
-                || controller.State == PlacementState.TrackingLost;
-            _placeText.text = !headTracked ? "追踪丢失 · 把手收回视野，稍等片刻"
-                : preview ? "看向桌面 · 战场跟着你的指向 · 指向“确认放置”并捏合" : "双手捏合可移动、放大或旋转战场 · “恢复尺度”回到初始大小";
+            bool preview = IsPreview(controller.State);
+            _placeText.text = !headTracked ? "头部追踪丢失 · 稍等片刻"
+                : preview ? "射线指向桌面 · 战场跟着射线 · 点击“确认放置”"
+                : controller.MoveMode ? "按住确认键拖动战场 · 松开固定"
+                : "按住卡片拖到塔位上可部署 · “移动”后按住确认键拖动战场";
             _placeConfirm.Show = preview;
-            _placeAgain.Show = !preview;
-            _placeScale.Show = !preview;
-            _restart.Show = !preview;
-            _placeCancel.Show = !preview;
+            _move.Show = _zoomIn.Show = _zoomOut.Show = _rotLeft.Show = _rotRight.Show = _placeAgain.Show = _placeReset.Show = _restart.Show = !preview;
+            _move.Chosen = controller.MoveMode;
         }
 
         // ---- what the battlefield's picks become ----
 
-        /// <summary>A pad or a gate was picked by the controller: the pad's panel, or the rift panel on that gate, opens.</summary>
+        /// <summary>A pad or a gate was clicked: the pad's panel, or the rift panel on that gate, opens.</summary>
         public void Pick(SpatialTarget target)
         {
             if (target.IsPad)
             {
                 _riftTarget = null; _riftForced = false;
-                // A card chosen and an empty, open pad that can be paid for: the guard is set by this one pinch.
+                // A card chosen and an empty, open pad that can be paid for: the guard is set by this one click.
                 // (The rules decide; refused, the pad's panel opens and says why.)
                 ArSnapshot s = Snapshot;
                 if (_armedCard >= 0 && s != null && _armedCard < s.Guards.Length && target.Index < s.Slots.Length)
                 {
                     ArSlotInfo pad = s.Slots[target.Index];
-                    if (!pad.Occupied && pad.Unlocked && s.Phase != RunPhase.Finished && _battle.ArDeploy(_armedCard, target.Index)) return;
+                    if (!pad.Occupied && pad.Unlocked && s.Phase != RunPhase.Finished) { if (_battle.ArDeploy(_armedCard, target.Index)) return; }
                 }
                 _contextTarget = target;
             }
@@ -574,11 +686,6 @@ namespace BeyondSight.Ar
             _battle.ArChooseUpgrade(s.Upgrades[index].Id);
         }
 
-        void ClearSelection()
-        {
-            if (_battle != null) _battle.ArCancel();
-        }
-
         void CloseContext()
         {
             _contextTarget = null;
@@ -596,12 +703,12 @@ namespace BeyondSight.Ar
         /// <summary>A button by panel and name; null when there is no such button.</summary>
         public ArButton Button(string panel, string name)
         {
-            foreach (string p in new[] { "Console", "Context", "Rift", "Modal", "Placement" })
+            foreach (string p in new[] { "Console", "Context", "Rift", "Modal", "Orders" })
                 if (p == panel) return Panel(p)?.Button(name);
             return null;
         }
 
         public ArPanel Panel(string name) => name == "Console" ? _console : name == "Context" ? _context : name == "Rift" ? _rift
-            : name == "Modal" ? _modal : name == "Placement" ? _placement : null;
+            : name == "Modal" ? _modal : name == "Orders" ? _placement : null;
     }
 }

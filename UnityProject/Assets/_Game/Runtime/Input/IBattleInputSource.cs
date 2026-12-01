@@ -4,7 +4,6 @@
 // without touching it:
 //   DesktopInputProvider        mouse and keyboard, as the game has always read them
 //   SimulatedXRInputProvider    scripted, for the simulation scene and the tests (never evidence of a device)
-//   RokidXRInputProvider        the Rokid UXR SDK, in the XR adapter package (XRSdk/), not in the PC game
 // A source only reports. It never sends a GameCommand: the battle adapter turns what it reports into
 // commands, as before (BattleInteractionService reads the semantic actions of a frame from the source).
 using UnityEngine;

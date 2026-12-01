@@ -1,47 +1,25 @@
-// Spatial input (AR02, 2026-11-30): the contract every device-independent part of the AR game reads.
+// Spatial input (AR02, 2026-11-30; one pointer since AR03-H2, 2026-12-01): the contract every device-independent
+// part of the AR game reads.
 //
 // IBattleInputSource stays what it was: the PC interaction's compatibility layer (a pointer and buttons).
-// This file is the contract for hands and head, each hand on its own. Nothing in it knows a device: the
-// simulated source of the Editor and the Rokid source of the adapter (XRSdk/) both write a
-// SpatialInputBuffer, and every reader takes one SpatialInputFrame a frame.
+// This file is the contract of THE pointer and the head. Nothing in it knows a device: the simulated source of
+// the Editor and the Rokid source of the adapter (XRSdk/) both write a SpatialInputBuffer, and every reader takes
+// one SpatialInputFrame a frame.
+//
+// The pointer is the Station Pro's 3DoF controller ray on a device and the mouse in the simulator, with the same
+// meaning in both: where the ray starts and points, whether it can be used now, and the primary button as a
+// press, a hold and a release — the mouse's down, held and up. A cancel (the back key, the right mouse button)
+// lets go of what was under way. There are no hands in this contract any more: the gestures of AR02 and AR03 were
+// taken out of the device build on 2026-12-01 (they are in the history of the repository, fix/ar03-device-bootstrap).
 //
 // Space of every position here: XR space, the space of the application root (AppRoot), in metres of the
 // room. The battlefield's own space and how the two meet is BattlefieldSpace.
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace BeyondSight
 {
-    public enum Handedness { None = 0, Left = 1, Right = 2 }
-
     public enum TrackingState { None, Tracking, Limited, Lost }
-
-    public struct HandState
-    {
-        public Handedness Hand;
-        public bool Tracked;
-        /// <summary>When the pose was measured, in seconds (the source's clock).</summary>
-        public double Timestamp;
-        public Vector3 ThumbTip;
-        public Vector3 IndexTip;
-        /// <summary>The middle of thumb tip and index tip.</summary>
-        public Vector3 PinchPoint;
-        /// <summary>0 (open) to 1 (closed), as the source measures it.</summary>
-        public float PinchStrength;
-        /// <summary>Held: the hand is pinching now.</summary>
-        public bool Pinching;
-        /// <summary>The pinch began in this frame.</summary>
-        public bool PinchDown;
-        /// <summary>The pinch ended in this frame.</summary>
-        public bool PinchUp;
-        /// <summary>Where the hand's ray starts and where it points.</summary>
-        public Pose AimPose;
-        /// <summary>False when the hand gives no ray: a reader clears its hit and keeps no old one.</summary>
-        public bool RayValid;
-
-        public static HandState None => default;
-    }
 
     public struct HeadPoseState
     {
@@ -52,28 +30,40 @@ namespace BeyondSight
         public double Timestamp;
     }
 
-    /// <summary>One frame of head and hands: the same for every reader of the frame.</summary>
+    /// <summary>The one pointer of the spatial game, in one frame.</summary>
+    public struct PointerState
+    {
+        /// <summary>The controller is tracked: its ray means something.</summary>
+        public bool Tracked;
+        public TrackingState Tracking;
+        /// <summary>False when the pointer gives no ray this frame: a reader clears its hit and keeps no old one.</summary>
+        public bool RayValid;
+        /// <summary>Where the ray starts and where it points, in tracking space.</summary>
+        public Pose Ray;
+        /// <summary>The primary button went down in this frame.</summary>
+        public bool PrimaryDown;
+        /// <summary>The primary button is down now.</summary>
+        public bool PrimaryHeld;
+        /// <summary>The primary button went up in this frame (also when the pointer was lost while it was down).</summary>
+        public bool PrimaryUp;
+        /// <summary>The cancel button was pressed in this frame.</summary>
+        public bool Cancel;
+        /// <summary>Steps of a direction pad this frame: x to the right, y up. Zero when there is none.</summary>
+        public Vector2 Navigate;
+        /// <summary>When the ray was measured, in seconds (the source's clock).</summary>
+        public double Timestamp;
+
+        public Ray ToRay() => new Ray(Ray.position, Ray.rotation * Vector3.forward);
+    }
+
+    /// <summary>One frame of head and pointer: the same for every reader of the frame.</summary>
     public sealed class SpatialInputFrame
     {
         public bool IsSimulated;
         public double Timestamp;
         public TrackingState Tracking;
         public HeadPoseState Head;
-        public HandState Left;
-        public HandState Right;
-
-        public HandState Hand(Handedness hand)
-        {
-            if (hand == Handedness.Left) return Left;
-            if (hand == Handedness.Right) return Right;
-            return default;
-        }
-
-        public bool BothTracked => Left.Tracked && Right.Tracked;
-        public bool AnyTracked => Left.Tracked || Right.Tracked;
-        public bool BothPinching => Left.Pinching && Right.Pinching;
-        public bool AnyPinchDown => Left.PinchDown || Right.PinchDown;
-        public bool AnyPinchUp => Left.PinchUp || Right.PinchUp;
+        public PointerState Pointer;
     }
 
     public interface ISpatialInputSource
@@ -86,114 +76,68 @@ namespace BeyondSight
     }
 
     /// <summary>
-    /// The pinch thresholds, as the two ways round: a hand begins to pinch at Enter and lets go only
-    /// below Exit, so a hand resting near the threshold does not flicker.
-    /// </summary>
-    public struct PinchThresholds
-    {
-        public float Enter;
-        public float Exit;
-
-        public static PinchThresholds Default => new PinchThresholds { Enter = 0.75f, Exit = 0.45f };
-    }
-
-    /// <summary>
-    /// What a source writes, and the frame a reader takes. Poses are state; pinch edges are events that
-    /// wait for the next frame, so a pinch that began and ended between two frames is reported in one
-    /// frame as both, and an event that arrives after a frame's snapshot waits for the next frame.
+    /// What a source writes, and the frame a reader takes. The ray and the button's state are state; the button's
+    /// edges and the cancel are events that wait for the next frame, so a press that began and ended between two
+    /// frames is reported in one frame as both, and an event that arrives after a frame's snapshot waits for the
+    /// next frame. A pointer that is lost lets go of the button it held: the release is reported, a press that began
+    /// but was not read yet is dropped, so that a button that went down in a loss never looks like a click.
     /// </summary>
     public sealed class SpatialInputBuffer : ISpatialInputSource
     {
-        struct Hand
-        {
-            public bool Tracked, Pinching, RayValid;
-            public double Timestamp;
-            public Vector3 ThumbTip, IndexTip, PinchPoint;
-            public float PinchStrength;
-            public Pose Aim;
-        }
-
-        readonly PinchThresholds _thresholds;
-        readonly Hand[] _hands = new Hand[3];
-        readonly bool[] _pendDown = new bool[3];
-        readonly bool[] _pendUp = new bool[3];
-        readonly bool[] _frameDown = new bool[3];
-        readonly bool[] _frameUp = new bool[3];
+        PointerState _p;
+        bool _pendDown, _pendUp, _pendCancel;
+        Vector2 _navigate;
         HeadPoseState _head;
         TrackingState _tracking;
         int _snapshotFrame = int.MinValue;
+        SpatialInputFrame _snapshot;
 
         public string Name { get; }
         public bool IsSimulated { get; }
-        public event Action<Handedness> PinchBegan;    // when it happens, for a source's own needs
-        public event Action<Handedness> PinchEnded;
+        public event Action PrimaryBegan;    // when it happens, for a source's own needs
+        public event Action PrimaryEnded;
 
-        public SpatialInputBuffer(string name, bool isSimulated, PinchThresholds thresholds)
+        public SpatialInputBuffer(string name, bool isSimulated)
         {
             Name = name;
             IsSimulated = isSimulated;
-            _thresholds = thresholds;
             _tracking = TrackingState.None;
         }
 
-        static int I(Handedness h) => (int)h;
-
         // ---- what a source writes ----
 
-        public void SetHandTracked(Handedness hand, bool tracked, double timestamp)
+        public void SetPointerTracked(bool tracked, TrackingState state, double timestamp)
         {
-            int i = I(hand);
-            if (i == 0) return;
-            if (tracked == _hands[i].Tracked) { _hands[i].Timestamp = timestamp; return; }
-            if (tracked)
+            _p.Tracking = state;
+            if (!tracked)
             {
-                // Back from a loss: nothing is held and nothing is pending, the hand starts idle.
-                _hands[i] = default;
-                _hands[i].Tracked = true;
+                if (_p.PrimaryHeld) { _p.PrimaryHeld = false; _pendUp = true; PrimaryEnded?.Invoke(); }
+                _pendDown = false;
+                _p.RayValid = false;
             }
-            else
-            {
-                // Lost: a pinch under way ends here and is reported as ended; a pinch that began but was not
-                // read yet is dropped, so that a gesture that ended in a loss never looks like a confirm.
-                if (_hands[i].Pinching) _pendUp[i] = true;
-                _pendDown[i] = false;
-                _hands[i] = default;
-            }
-            _hands[i].Timestamp = timestamp;
+            _p.Tracked = tracked;
+            _p.Timestamp = timestamp;
         }
 
-        public void SetHandPose(Handedness hand, Vector3 thumbTip, Vector3 indexTip, Pose aim, bool rayValid, double timestamp)
+        public void SetRay(Pose ray, bool valid, double timestamp)
         {
-            int i = I(hand);
-            if (i == 0) return;
-            _hands[i].ThumbTip = thumbTip;
-            _hands[i].IndexTip = indexTip;
-            _hands[i].PinchPoint = (thumbTip + indexTip) * 0.5f;
-            _hands[i].Aim = aim;
-            _hands[i].RayValid = rayValid;
-            _hands[i].Timestamp = timestamp;
+            _p.Ray = ray;
+            _p.RayValid = valid && _p.Tracked;
+            _p.Timestamp = timestamp;
         }
 
-        /// <summary>The measured strength of the pinch; the thresholds decide when it is a pinch.</summary>
-        public void SetPinchStrength(Handedness hand, float strength)
+        /// <summary>The primary button's state; the buffer makes the edges of it.</summary>
+        public void SetPrimary(bool down)
         {
-            int i = I(hand);
-            if (i == 0) return;
-            _hands[i].PinchStrength = strength;
-            if (!_hands[i].Tracked) return;
-            if (!_hands[i].Pinching && strength >= _thresholds.Enter) SetPinching(hand, true);
-            else if (_hands[i].Pinching && strength <= _thresholds.Exit) SetPinching(hand, false);
+            if (down == _p.PrimaryHeld) return;
+            _p.PrimaryHeld = down;
+            if (down) { _pendDown = true; PrimaryBegan?.Invoke(); }
+            else { _pendUp = true; PrimaryEnded?.Invoke(); }
         }
 
-        /// <summary>Says outright whether the hand is pinching (a source that knows).</summary>
-        public void SetPinching(Handedness hand, bool pinching)
-        {
-            int i = I(hand);
-            if (i == 0 || !_hands[i].Tracked || pinching == _hands[i].Pinching) return;
-            _hands[i].Pinching = pinching;
-            if (pinching) { _pendDown[i] = true; PinchBegan?.Invoke(hand); }
-            else { _pendUp[i] = true; PinchEnded?.Invoke(hand); }
-        }
+        public void SetCancel() => _pendCancel = true;
+
+        public void SetNavigate(Vector2 steps) => _navigate += steps;
 
         public void SetHead(Vector3 position, Quaternion rotation, double timestamp)
         {
@@ -209,17 +153,10 @@ namespace BeyondSight
             _head.Tracked = state == TrackingState.Tracking || state == TrackingState.Limited;
         }
 
-        public void SetRayValid(Handedness hand, bool rayValid)
-        {
-            int i = I(hand);
-            if (i != 0) _hands[i].RayValid = rayValid && _hands[i].Tracked;
-        }
-
-        /// <summary>All hands and the head lost: everything let go, nothing pending, until they are back.</summary>
+        /// <summary>The pointer and the head lost: the button let go, nothing pending, until they are back.</summary>
         public void LoseAll()
         {
-            SetHandTracked(Handedness.Left, false, Time.timeAsDouble);
-            SetHandTracked(Handedness.Right, false, Time.timeAsDouble);
+            SetPointerTracked(false, TrackingState.Lost, Time.timeAsDouble);
             SetHeadTracking(TrackingState.Lost);
         }
 
@@ -232,37 +169,14 @@ namespace BeyondSight
 
         // ---- what a reader takes ----
 
-        HandState Read(Handedness hand)
-        {
-            int i = I(hand);
-            Hand h = _hands[i];
-            return new HandState
-            {
-                Hand = hand,
-                Tracked = h.Tracked,
-                Timestamp = h.Timestamp,
-                ThumbTip = h.ThumbTip,
-                IndexTip = h.IndexTip,
-                PinchPoint = h.PinchPoint,
-                PinchStrength = h.PinchStrength,
-                Pinching = h.Pinching,
-                PinchDown = _frameDown[i],
-                PinchUp = _frameUp[i],
-                AimPose = h.Aim,
-                RayValid = h.RayValid,
-            };
-        }
-
-        SpatialInputFrame _snapshot;
-
         public SpatialInputFrame Frame
         {
             get
             {
                 if (_snapshot == null || _snapshotFrame != Time.frameCount)
                 {
-                Snapshot();
-                _snapshot = Read();
+                    Snapshot();
+                    _snapshot = Read();
                 }
                 return _snapshot;
             }
@@ -270,29 +184,40 @@ namespace BeyondSight
 
         SpatialInputFrame Read()
         {
-                return new SpatialInputFrame
-                {
-                    IsSimulated = IsSimulated,
-                    Timestamp = Time.timeAsDouble,
-                    Tracking = _tracking,
-                    Head = _head,
-                    Left = Read(Handedness.Left),
-                    Right = Read(Handedness.Right),
-                };
+            PointerState p = _p;
+            p.PrimaryDown = _frameDown;
+            p.PrimaryUp = _frameUp;
+            p.Cancel = _frameCancel;
+            p.Navigate = _frameNavigate;
+            return new SpatialInputFrame
+            {
+                IsSimulated = IsSimulated,
+                Timestamp = Time.timeAsDouble,
+                Tracking = _tracking,
+                Head = _head,
+                Pointer = p,
+            };
         }
+
+        bool _frameDown, _frameUp, _frameCancel;
+        Vector2 _frameNavigate;
 
         void Snapshot()
         {
             int frame = Time.frameCount;
             if (frame == _snapshotFrame) return;
             _snapshotFrame = frame;
-            for (int i = 1; i <= 2; i++)
-            {
-                _frameDown[i] = _pendDown[i];
-                _frameUp[i] = _pendUp[i];
-                _pendDown[i] = false;
-                _pendUp[i] = false;
-            }
+            _frameDown = _pendDown;
+            _frameUp = _pendUp;
+            _frameCancel = _pendCancel;
+            _frameNavigate = _navigate;
+            _pendDown = _pendUp = _pendCancel = false;
+            _navigate = Vector2.zero;
         }
+    }
+
+    static class PoseExtensions
+    {
+        public static Ray ToRay(this Pose pose) => new Ray(pose.position, pose.rotation * Vector3.forward);
     }
 }

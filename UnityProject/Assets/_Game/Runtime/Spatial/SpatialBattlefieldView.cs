@@ -1,23 +1,14 @@
-// Drives SpatialBattlefieldController in the game and draws what the player needs to see of it (AR02; the
-// contract of spaces and the interface AR03).
+// The spatial battlefield on the screen (AR02, 2026-11-30; one pointer since AR03-H2, 2026-12-01): the bridge between
+// the input source and the room. It makes the space, the controller, the markers on the pads and the rift gates, and
+// the interface; every frame it hands one SpatialInputFrame to both.
 //
-// Made by BootEntry when the launch brings head and hands (LaunchContext.SpatialInput). It owns:
-//   - the order of one frame: the interface reads the hand's ray first (a button under the ray takes the
-//     pinch), then the controller steps (two hands, single-hand picks of pads and gates);
-//   - a marker on every pad and rift gate: gold when the active hand's ray is on it, orange when picked;
-//   - in the Editor and in development builds, proxies of the hands, the rays, the midpoint and the
-//     battlefield's extent, and a text on the screen;
-//   - the battle's interface itself (ArBattleInterface): every panel, button and order goes through it.
+// The markers stand on the pads and the gates at four places and scales, in the scene and as the eye sees them
+// (BattlefieldSpace, the contract): a marker is a child of the application root, at ToScene(LocalToWorld(pad)), with
+// a size in scene metres that is the real size (real metres ÷ the battlefield's scale).
 //
-// Spaces (BattlefieldSpace, the contract): markers and proxies have a size in real metres. They are made in the
-// scene, under the application root (the battle frame), at the scene place of their room position
-// (BattlefieldSpace.ToScene of a LocalToWorld), and are scaled by the inverse of the battlefield's scale: one
-// scene metre is the battlefield's scale in real metres. (Under the rig placement itself — the other way to
-// keep a real size — Unity's line renderer crashed the batch run, 2026-11-30.) The panels of the interface
-// are children of the rig placement, as the contract's rule 2 says.
-// It never touches the rules: a pick is handed to the interface.
-using System.Collections.Generic;
-using BeyondSight.Ar;
+// The ray is drawn once: on a device by the SDK's own interactor (ThreeDofRayInteractor, the official ray and cursor
+// of the Station Pro), in the simulator by one line of the game's (there is no SDK there). There are no hand proxies
+// any more: no hands in this build.
 using BeyondSight.Boot;
 using UnityEngine;
 
@@ -27,28 +18,21 @@ namespace BeyondSight.Spatial
     {
         public SpatialBattlefieldController Controller { get; private set; }
 
-        /// <summary>The battle's interface in the room (GlobalHUD, cards, panels, orders).</summary>
-        public ArBattleInterface Interface { get; private set; }
+        /// <summary>The interface in the room (made in Awake).</summary>
+        public Ar.ArBattleInterface Interface { get; private set; }
 
-        /// <summary>True in a frame where a panel takes the pinch, because it is the nearer thing under the ray.</summary>
+        /// <summary>True when the interface's panel stood under the ray before the pad behind it: that press is the panel's.</summary>
         public bool UiTookTheRay { get; private set; }
 
-        /// <summary>
-        /// The proxies of the hands, rays and extent (Editor and development builds). Off where there is no graphics
-        /// device: a batch run without one crashed in Unity's line renderer while a reflection probe rendered them.
-        /// </summary>
-        public static bool Proxies = true;
-
-        readonly List<Marker> _markers = new List<Marker>();
-        Transform _rp;      // the rig placement: its local space is the room in real metres
-        Transform _frame;   // the application root: the scene's own frame, where markers and proxies are made
         Material _jade, _gold, _orange;
-        Shader _unlit;                 // what the proxy lines are drawn with (ResolveShader)
-        Proxy _left, _right, _mid;
-        LineRenderer _box;
+        Shader _unlit;                 // what the simulator's ray line is drawn with (ResolveShader)
+        readonly System.Collections.Generic.List<Marker> _markers = new System.Collections.Generic.List<Marker>();
+        readonly System.Collections.Generic.List<Material> _owned = new System.Collections.Generic.List<Material>();
+        Transform _rp, _frame;
         double _flashUntil;
-        int _flashTarget = -1;
+        int _flashTarget;
         bool _flashIsPad;
+        LineRenderer _ray;
 
         void Awake()
         {
@@ -61,7 +45,10 @@ namespace BeyondSight.Spatial
             _frame = LaunchContext.AppRoot != null ? LaunchContext.AppRoot : transform;
             MakeMaterials();
             MakeMarkers();
-            Interface = gameObject.AddComponent<ArBattleInterface>();
+            Interface = gameObject.AddComponent<Ar.ArBattleInterface>();
+            // The operation ray where the game has to draw it itself: the simulator. Not without a graphics device:
+            // a line renderer drawn by the null device of a batch run crashes Unity (2026-12-01, the test run of this day).
+            if (Controller.Source != null && Controller.Source.IsSimulated && LinesDraw) _ray = MakeLine(_frame, new Color(0.4f, 0.9f, 1f, 0.9f));
         }
 
         void Update()
@@ -70,12 +57,13 @@ namespace BeyondSight.Spatial
             SpatialInputFrame frame = Controller.Source.Frame;
             double now = Time.timeAsDouble;
 
-            // The interface reads the ray first: a button under it takes the pinch, and the pad behind it is not picked.
+            // The interface reads the ray first: a button under it takes the press, and the pad behind it is not picked.
             if (Interface != null) Interface.Step(frame, Controller, now);
-            // A panel takes the pinch only when it is the nearer: a pad before a panel is still picked.
+            // A panel takes the press only when it is the nearer: a pad before a panel is still picked. A card being
+            // dragged keeps the press whatever the ray is over now.
             UiTookTheRay = Interface != null && Interface.UnderRay
                 && (!Controller.Hover.HasValue || Interface.UnderRayDistance <= Controller.HoverDistance);
-            Controller.PinchConsumed = UiTookTheRay;
+            Controller.PointerConsumed = UiTookTheRay || (Interface != null && Interface.DraggingCard);
             Controller.Step(frame, now);
 
             // Markers keep their size in real metres (between half and double when the battlefield is resized).
@@ -90,9 +78,8 @@ namespace BeyondSight.Spatial
                 m.Go.GetComponent<Renderer>().sharedMaterial = flash ? _orange : hover ? _gold : _jade;
                 m.Go.transform.localScale = Vector3.one * (hover || flash ? 0.024f : 0.016f) * k / scale;
             }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (Proxies) DrawProxies(frame);
-#endif
+            if (_ray != null) DrawRay(frame);
+            if (Interface != null) Interface.LateStep(frame, Controller);
         }
 
         void OnSelected(SpatialTarget target)
@@ -105,8 +92,17 @@ namespace BeyondSight.Spatial
 
         void OnManipulation()
         {
-            // Two hands take the battlefield: what was picked is let go, so the gesture orders nothing.
+            // The battlefield is being dragged: what was picked is let go, so the drag orders nothing.
             _flashUntil = 0.0;
+            if (Interface != null) Interface.LetGo();
+        }
+
+        /// <summary>Whether lines can be drawn at all: false in a batch run without a graphics device.</summary>
+        public static bool LinesDraw => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+
+        void OnDestroy()
+        {
+            foreach (Material m in _owned) if (m != null) Destroy(m);
         }
 
         // ---- what is made ----
@@ -118,7 +114,7 @@ namespace BeyondSight.Spatial
             public GameObject Go;
         }
 
-        /// <summary>What the markers and the proxy lines are drawn with; tests lend a finder that has no shader.</summary>
+        /// <summary>What the markers and the ray line are drawn with; tests lend a finder that has no shader.</summary>
         public static System.Func<string, Shader> FindShader = Shader.Find;
 
         /// <summary>
@@ -143,9 +139,16 @@ namespace BeyondSight.Spatial
             // Never throws: after it come the markers and the interface, and without those the battlefield cannot be placed.
             _unlit = ResolveShader();
             if (_unlit == null) return;
-            _jade = new Material(_unlit) { color = new Color(0.35f, 0.85f, 0.70f, 0.9f) };
-            _gold = new Material(_unlit) { color = new Color(1f, 0.80f, 0.35f, 1f) };
-            _orange = new Material(_unlit) { color = new Color(1f, 0.55f, 0.25f, 1f) };
+            _jade = Own(new Color(0.35f, 0.85f, 0.70f, 0.9f));
+            _gold = Own(new Color(1f, 0.80f, 0.35f, 1f));
+            _orange = Own(new Color(1f, 0.55f, 0.25f, 1f));
+        }
+
+        Material Own(Color colour)
+        {
+            var m = new Material(_unlit) { color = colour };
+            _owned.Add(m);
+            return m;
         }
 
         void MakeMarkers()
@@ -164,110 +167,55 @@ namespace BeyondSight.Spatial
             return new Marker { IsPad = isPad, Index = index, Go = go };
         }
 
-        // ---- proxies (Editor and development builds) ----
-
-        sealed class Proxy
-        {
-            public GameObject Go;
-            public Transform Thumb, Index, Pinch;
-            public LineRenderer Ray;
-        }
-
-        Proxy MakeProxy(string name)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(_frame, false);
-            var p = new Proxy { Go = go, Thumb = Part(go, 0.006f), Index = Part(go, 0.006f), Pinch = Part(go, 0.009f) };
-            // The ray is a line of its own under the application root, not under the proxy (which is scaled 1/k):
-            // a line renderer under a transform of another scale than one crashed the batch run's null graphics device.
-            p.Ray = MakeLine(_frame, new Color(0.4f, 0.9f, 1f, 0.9f));
-            return p;
-        }
-
-        static Transform Part(GameObject parent, float size)
-        {
-            var s = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Object.Destroy(s.GetComponent<Collider>());
-            s.transform.SetParent(parent.transform, false);
-            s.transform.localScale = Vector3.one * size * 2f;
-            return s.transform;
-        }
-
         LineRenderer MakeLine(Transform parent, Color color)
         {
-            var line = new GameObject("Line").AddComponent<LineRenderer>();
+            var line = new GameObject("PointerRay").AddComponent<LineRenderer>();
             line.transform.SetParent(parent, false);
-            // World space under the application root, as in AR02: under the rig placement (scale 1/k) the batch run's
-            // null graphics device crashed in Unity's line renderer (2026-11-30). Positions come from the room through ToScene.
+            // World space under the application root (unit scale): a line renderer under a transform of another scale
+            // than one crashed the batch run's null graphics device (2026-11-30). Positions come from the room through ToScene.
             line.useWorldSpace = true;
             line.positionCount = 0;
             line.startWidth = 0.0025f;
             line.endWidth = 0.0025f;
-            line.material = new Material(_unlit != null ? _unlit : ResolveShader()) { color = color };
+            if (_unlit != null) { line.material = new Material(_unlit) { color = color }; _owned.Add(line.material); }
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.receiveShadows = false;
             return line;
         }
 
-        void DrawProxies(SpatialInputFrame frame)
+        /// <summary>The simulator's ray: from the pointer's origin to what it meets — a button, a pad, or three metres of air.</summary>
+        void DrawRay(SpatialInputFrame frame)
         {
-            var left = frame.Left; var right = frame.Right;
-            PlaceProxy(ref _left, "LeftHand", left);
-            PlaceProxy(ref _right, "RightHand", right);
-            if (_left != null) RayOf(_left, left);
-            if (_right != null) RayOf(_right, right);
-            if (_mid == null) _mid = MakeProxy("Midpoint");
-            if (_box == null) _box = MakeLine(_frame, new Color(1f, 0.95f, 0.85f, 0.5f));
-            Bounds b = BattlefieldSpace.LocalBounds;
-            Vector3[] c =
+            PointerState p = frame.Pointer;
+            bool drag = Interface != null && Interface.DraggingCard;
+            if (!p.Tracked || !p.RayValid || (UiTookTheRay && !drag))
             {
-                new Vector3(b.min.x, b.min.y, b.min.z), new Vector3(b.max.x, b.min.y, b.min.z),
-                new Vector3(b.max.x, b.min.y, b.max.z), new Vector3(b.min.x, b.min.y, b.max.z),
-                new Vector3(b.min.x, b.max.y, b.min.z), new Vector3(b.max.x, b.max.y, b.min.z),
-                new Vector3(b.max.x, b.max.y, b.max.z), new Vector3(b.min.x, b.max.y, b.max.z),
-            };
-            for (int i = 0; i < 8; i++) c[i] = Controller.Space.ToScene(Controller.Space.LocalToWorld(c[i]));
-            // Two squares, bottom and top; the LineRenderer draws each run of points as one line.
-            Vector3[] loop = { c[0], c[1], c[2], c[3], c[0], c[4], c[5], c[6], c[7], c[4] };
-            _box.loop = false;
-            _box.positionCount = loop.Length;
-            _box.SetPositions(loop);
-            _mid.Go.SetActive(Controller.Gesture.TwoHandsAtWork);
-            if (Controller.Gesture.TwoHandsAtWork) _mid.Pinch.position = Controller.Space.ToScene(Controller.Gesture.Midpoint);
+                _ray.positionCount = 0;
+                return;
+            }
+            Ray ray = p.ToRay();
+            float length = Controller.HoverDistance;
+            if (float.IsInfinity(length)) length = 3f;
+            Vector3 a = Controller.Space.ToScene(ray.origin), b = Controller.Space.ToScene(ray.origin + ray.direction * length);
+            _ray.positionCount = 2;
+            _ray.SetPosition(0, a);
+            _ray.SetPosition(1, b);
         }
 
-        void PlaceProxy(ref Proxy p, string name, HandState h)
-        {
-            if (p == null) p = MakeProxy(name);
-            p.Go.SetActive(h.Tracked);
-            if (!h.Tracked) { p.Ray.positionCount = 0; return; }
-            // Real metres in the scene: the proxy is scaled by the inverse of the battlefield's scale and its parts take scene positions.
-            p.Go.transform.localScale = Vector3.one / Mathf.Max(0.0001f, Controller.Space.Scale);
-            p.Go.transform.position = Vector3.zero;
-            p.Thumb.position = Controller.Space.ToScene(h.ThumbTip);
-            p.Index.position = Controller.Space.ToScene(h.IndexTip);
-            p.Pinch.position = Controller.Space.ToScene(h.PinchPoint);
-        }
-
-        void RayOf(Proxy p, HandState h)
-        {
-            if (!h.RayValid) { p.Ray.positionCount = 0; return; }
-            p.Ray.positionCount = 2;
-            p.Ray.SetPosition(0, Controller.Space.ToScene(h.AimPose.position));
-            p.Ray.SetPosition(1, Controller.Space.ToScene(h.AimPose.position + h.AimPose.rotation * Vector3.forward * 2f));
-        }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // The simulator's overlay (Editor and development builds): what the controller says.
+        string _overlay;
+        public string Overlay => _overlay;
 
         void OnGUI()
         {
-            if (Controller == null || !Controller.Source.IsSimulated) return;
-            string text = "SPATIAL SIMULATOR - SIMULATED, not a device\n" + Controller.Status + " | ui " +
-                (Interface != null && Interface.Hovered != null ? Interface.Hovered.Name : "-") + "\n" +
-                "F1 left hand  F2 right hand  F3 both  F4 head   mouse: move   hold Shift: pinch (keep it held to confirm)   [ ] depth\n" +
-                "both: T Y separation  G H turn   head: W A S D, Q E, hold right mouse to look\n" +
-                "F5 lose left  F6 lose right  F7/F9 lose all  F8/F10 restore   F12 place again";
-            var r = new Rect(12f, 12f, 900f, 128f);
-            GUI.color = new Color(0f, 0f, 0f, 0.6f); GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = Color.white; GUI.Label(r, text);
+            if (Controller == null) return;
+            PointerState p = Controller.Source != null ? Controller.Source.Frame.Pointer : default;
+            _overlay = Controller.Status + " | pointer " + (p.Tracked ? "tracked" : "lost") + (p.RayValid ? " ray" : " no ray") + (p.PrimaryHeld ? " held" : "")
+                       + " | hover " + (Controller.Hover.HasValue ? Controller.Hover.Value.Name : "-") + " | ui " + UiTookTheRay
+                       + (Interface != null ? " | card " + Interface.ArmedCard + (Interface.DraggingCard ? " dragging" : "") : "");
+            GUI.Label(new Rect(12f, 12f, 900f, 24f), _overlay);
         }
+#endif
     }
 }

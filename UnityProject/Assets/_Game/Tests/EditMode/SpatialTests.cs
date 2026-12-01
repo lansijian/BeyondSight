@@ -1,4 +1,4 @@
-﻿// The spatial game without a device (AR02): the space, the input contract, and the controller that places
+// The spatial game without a device (AR02): the space, the input contract, and the controller that places
 // and moves the battlefield, each fed made-up frames. These say how the code behaves, not what Rokid
 // AR Studio does.
 using System.Collections.Generic;
@@ -124,6 +124,11 @@ namespace BeyondSight.Tests
         }
     }
 
+    // ---- the pointer (AR03-H2, 2026-12-01) ----
+    // The tests that were here for the pinch — its two thresholds, a hand lost while pinching, the independence of two
+    // hands — went with the hands: the Station Pro's controller is the pointer, and what it reports is a press, a hold
+    // and a release. These say what the buffer does with them.
+
     public class SpatialInputTests
     {
         SpatialInputBuffer _b;
@@ -131,85 +136,75 @@ namespace BeyondSight.Tests
         [SetUp]
         public void SetUp()
         {
-            _b = new SpatialInputBuffer("test", true, new PinchThresholds { Enter = 0.75f, Exit = 0.45f });
+            _b = new SpatialInputBuffer("test", true);
             _b.SetHeadTracking(TrackingState.Tracking);
-            _b.SetHandTracked(Handedness.Right, true, 0.0);
-            _b.SetHandTracked(Handedness.Left, true, 0.0);
+            _b.SetPointerTracked(true, TrackingState.Tracking, 0.0);
         }
 
         [Test]
-        public void OneSnapshotAFront_EveryReaderSeesTheSame_WhatComesLaterWaitsForTheNextFrame()
+        public void OneSnapshotAFrame_EveryReaderSeesTheSame_WhatComesLaterWaitsForTheNextFrame()
         {
-            _b.SetPinching(Handedness.Right, true);
-            HandState first = _b.Frame.Right;
-            Assert.That(first.PinchDown, Is.True, "read once: the pinch began");
-            _b.SetPinching(Handedness.Right, false);   // arrives after the snapshot of this frame
-            Assert.That(_b.Frame.Right.PinchDown, Is.True, "the same frame for the next reader");
-            Assert.That(_b.Frame.Right.PinchUp, Is.False, "and not yet the release");
+            _b.SetPrimary(true);
+            PointerState first = _b.Frame.Pointer;
+            Assert.That(first.PrimaryDown, Is.True, "read once: the button went down");
+            Assert.That(first.PrimaryHeld, Is.True);
+            _b.SetPrimary(false);   // arrives after the snapshot of this frame
+            Assert.That(_b.Frame.Pointer.PrimaryDown, Is.True, "the same frame for the next reader");
+            Assert.That(_b.Frame.Pointer.PrimaryUp, Is.False, "and not yet the release");
             _b.NextFrame();
-            Assert.That(_b.Frame.Right.PinchDown, Is.False, "the next frame: not pressed again");
-            Assert.That(_b.Frame.Right.PinchUp, Is.True, "the release, in the frame after the snapshot it missed");
+            Assert.That(_b.Frame.Pointer.PrimaryDown, Is.False, "the next frame: not pressed again");
+            Assert.That(_b.Frame.Pointer.PrimaryUp, Is.True, "the release, in the frame after the snapshot it missed");
         }
 
         [Test]
-        public void APinchThatBeganAndEndedBetweenTwoFrames_IsNotLost()
+        public void APressThatBeganAndEndedBetweenTwoFrames_IsNotLost()
         {
-            _b.SetPinching(Handedness.Left, true);
-            _b.SetPinching(Handedness.Left, false);
-            HandState h = _b.Frame.Left;
-            Assert.That(h.PinchDown, Is.True);
-            Assert.That(h.PinchUp, Is.True);
-            Assert.That(h.Pinching, Is.False, "and it is not held");
+            _b.SetPrimary(true);
+            _b.SetPrimary(false);
+            PointerState p = _b.Frame.Pointer;
+            Assert.That(p.PrimaryDown, Is.True);
+            Assert.That(p.PrimaryUp, Is.True);
+            Assert.That(p.PrimaryHeld, Is.False, "and it is not held");
         }
 
         [Test]
-        public void StrengthIsFollowedWithTwoThresholds_NoFlickerNearThem()
+        public void APointerLostWhilePressed_EndsThePress_AndAPressNobodyReadWasDropped()
         {
-            _b.SetPinchStrength(Handedness.Right, 0.6f);
-            Assert.That(_b.Frame.Right.Pinching, Is.False, "below the entering threshold: open");
-            _b.SetPinchStrength(Handedness.Right, 0.76f);
+            _b.SetRay(new Pose(Vector3.zero, Quaternion.identity), true, 0.0);
+            _b.SetPrimary(true);
+            Assert.That(_b.Frame.Pointer.PrimaryDown, Is.True, "seen");
+            _b.SetPrimary(false);
+            _b.SetPrimary(true);   // a second press nobody has read
+            _b.SetPointerTracked(false, TrackingState.Lost, 0.0);
             _b.NextFrame();
-            Assert.That(_b.Frame.Right.Pinching, Is.True, "entered");
-            _b.SetPinchStrength(Handedness.Right, 0.6f);
+            PointerState p = _b.Frame.Pointer;
+            Assert.That(p.Tracked, Is.False);
+            Assert.That(p.PrimaryHeld, Is.False);
+            Assert.That(p.PrimaryDown, Is.False, "no press begins in the frame of the loss");
+            Assert.That(p.PrimaryUp, Is.True, "but a press that was seen is ended");
+            Assert.That(p.RayValid, Is.False, "and the ray is gone with it");
+            _b.SetPointerTracked(true, TrackingState.Tracking, 0.0);
             _b.NextFrame();
-            Assert.That(_b.Frame.Right.Pinching, Is.True, "still a pinch above the exit threshold");
-            _b.SetPinchStrength(Handedness.Right, 0.44f);
-            _b.NextFrame();
-            Assert.That(_b.Frame.Right.Pinching, Is.False, "out");
-        }
-
-        [Test]
-        public void AHandLostWhilePinching_EndsThePinch_AndAPinchNobodyReadWasDropped()
-        {
-            _b.SetPinching(Handedness.Right, true);
-            Assert.That(_b.Frame.Right.PinchDown, Is.True, "seen");
-            _b.SetPinching(Handedness.Right, false);
-            _b.SetPinching(Handedness.Right, true);   // a second pinch nobody has read
-            _b.SetHandTracked(Handedness.Right, false, 0.0);
-            _b.NextFrame();
-            HandState h = _b.Frame.Right;
-            Assert.That(h.Tracked, Is.False);
-            Assert.That(h.Pinching, Is.False);
-            Assert.That(h.PinchDown, Is.False, "no pinch begins in the frame of the loss");
-            Assert.That(h.PinchUp, Is.True, "but a pinch that was seen is ended");
-            _b.SetHandTracked(Handedness.Right, true, 0.0);
-            _b.NextFrame();
-            HandState back = _b.Frame.Right;
+            PointerState back = _b.Frame.Pointer;
             Assert.That(back.Tracked, Is.True);
-            Assert.That(back.Pinching || back.PinchDown || back.PinchUp, Is.False, "back idle: nothing held, no edges");
-            Assert.That(back.RayValid, Is.False, "and no ray until one is given");
+            Assert.That(back.PrimaryHeld || back.PrimaryDown || back.PrimaryUp, Is.False, "back idle: nothing held, no edges");
         }
 
         [Test]
-        public void HandsAreIndependent()
+        public void CancelAndStepsAreOfOneFrame_AndARayIsNotValidWhileThePointerIsLost()
         {
-            Vector3 tip = new Vector3(0.1f, 1.3f, 0.5f);
-            _b.SetHandPose(Handedness.Left, tip, tip + Vector3.right * 0.01f, new Pose(tip, Quaternion.identity), true, 0.0);
-            _b.SetPinching(Handedness.Left, true);
-            SpatialInputFrame f = _b.Frame;
-            Assert.That(f.Left.Tracked && f.Left.PinchDown && f.Left.RayValid, Is.True);
-            Assert.That(f.Right.PinchDown || f.Right.PinchUp || f.Right.Pinching, Is.False, "the other hand is not touched");
-            Assert.That(Vector3.Distance(f.Left.PinchPoint, tip + Vector3.right * 0.005f), Is.LessThan(0.0001f));
+            _b.SetCancel();
+            _b.SetNavigate(new Vector2(1f, 0f));
+            PointerState p = _b.Frame.Pointer;
+            Assert.That(p.Cancel, Is.True);
+            Assert.That(p.Navigate, Is.EqualTo(new Vector2(1f, 0f)));
+            _b.NextFrame();
+            Assert.That(_b.Frame.Pointer.Cancel, Is.False, "the cancel is read once");
+            Assert.That(_b.Frame.Pointer.Navigate, Is.EqualTo(Vector2.zero));
+            _b.SetPointerTracked(false, TrackingState.Lost, 0.0);
+            _b.SetRay(new Pose(Vector3.zero, Quaternion.identity), true, 0.0);
+            _b.NextFrame();
+            Assert.That(_b.Frame.Pointer.RayValid, Is.False, "a ray written while the pointer is lost is not a ray");
         }
     }
 
@@ -226,13 +221,14 @@ namespace BeyondSight.Tests
         public void SetUp()
         {
             _picked.Clear();   // NUnit keeps one fixture instance for all its tests: what an earlier test picked stays otherwise
-            var config = new SpatialConfig { ConfirmSeconds = 0.1f, LowPassPerSecond = 400f, InitialWidthMetres = 0.9f };
+            var config = new SpatialConfig { InitialWidthMetres = 0.9f };
             var space = new BattlefieldSpace(null).Install();
             _source = new SimulatedSpatialInputSource();
             _c = new SpatialBattlefieldController(space, config, _source);
             _c.Selected += t => _picked.Add(t);
             _t = 0.0;
             _source.Buffer.SetHead(Head, Quaternion.identity, _t);
+            Aim(Head, new Vector3(0f, 1.5f, 1f));
             Step(0.016);   // WaitingForTracking → PlacementPreview
             Assert.That(_c.State, Is.EqualTo(PlacementState.PlacementPreview));
         }
@@ -247,249 +243,216 @@ namespace BeyondSight.Tests
             _source.Buffer.NextFrame();
         }
 
-        void Hand(Handedness h, Vector3 pinch, bool pinching, double dt = 0.016)
+        void Aim(Vector3 from, Vector3 to)
         {
-            Vector3 dir = (pinch - Head).normalized;
-            _source.Buffer.SetHandPose(h, pinch, pinch, new Pose(pinch, Quaternion.LookRotation(dir)), true, _t);
-            _source.Buffer.SetPinching(h, pinching);
-            Step(dt);
+            Vector3 dir = (to - from).normalized;
+            _source.Buffer.SetRay(new Pose(from, Quaternion.LookRotation(dir)), true, _t);
         }
 
-        void Hands(Vector3 left, Vector3 right, bool pinching, double dt = 0.016)
+        void Press(bool down) => _source.Buffer.SetPrimary(down);
+
+        Vector3 World(SpatialTarget t) => _c.Space.LocalToWorld(t.LocalPosition);
+
+        /// <summary>A click: the button down on the target, a frame, up on it, a frame.</summary>
+        void Click(SpatialTarget target)
         {
-            Vector3 dl = (left - Head).normalized, dr = (right - Head).normalized;
-            _source.Buffer.SetHandPose(Handedness.Left, left, left, new Pose(left, Quaternion.LookRotation(dl)), true, _t);
-            _source.Buffer.SetHandPose(Handedness.Right, right, right, new Pose(right, Quaternion.LookRotation(dr)), true, _t);
-            _source.Buffer.SetPinching(Handedness.Left, pinching);
-            _source.Buffer.SetPinching(Handedness.Right, pinching);
-            Step(dt);
+            Aim(Head, World(target));
+            Press(true);
+            Step(0.016);
+            Press(false);
+            Step(0.016);
         }
 
-        /// <summary>Puts the battlefield down and brings both hands in front of it, open.</summary>
         void Placed()
         {
             _c.Confirm();
             Step(0.016);
-            Hands(new Vector3(-0.1f, 1.3f, 0.6f), new Vector3(0.1f, 1.3f, 0.6f), false);
-        }
-
-        void Grasp()
-        {
-            Hands(new Vector3(-0.1f, 1.3f, 0.6f), new Vector3(0.1f, 1.3f, 0.6f), true);
-            Step(0.06);   // pending
-            Assert.That(_c.Gesture.State, Is.EqualTo(GestureState.DualHandPending));
-            Step(0.06);   // confirmed
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Manipulating));
+            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
         }
 
         [Test]
-        public void ThePreviewFollowsTheRay_AndIsConfirmed()
+        public void ThePreviewFollowsTheRay_AndIsConfirmedByTheOrder()
         {
             Assert.That(BattlefieldSpace.LocalBounds.size.x * _c.Space.Scale, Is.EqualTo(0.9f).Within(0.001f), "placed at the configured width");
             Vector3 before = _c.Space.Position;
-            Hand(Handedness.Right, new Vector3(0.15f, 1.2f, 0.8f), false);
+            Aim(Head, new Vector3(0.4f, 1.15f, 0.9f));   // where the ray meets the plane, a little to the right
             Step(0.016);
             Assert.That(Vector3.Distance(_c.Space.Position, before), Is.GreaterThan(0.05f), "the preview moved to where the ray meets the plane");
-            Hand(Handedness.Right, new Vector3(0.15f, 1.2f, 0.8f), true);   // a pinch on the ray, held…
-            Step(0.05f);
-            Assert.That(_c.State, Is.EqualTo(PlacementState.PlacementPreview), "not yet: the pinch is held for a moment before it confirms");
-            Step(0.2f);
+            Assert.That(_c.State, Is.EqualTo(PlacementState.PlacementPreview), "a ray alone places nothing");
+            _c.Confirm();
             Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
         }
 
         [Test]
-        public void TwoHands_Translate_ThenScale_ThenTurn()
+        public void AClickIsAPressAndAReleaseOnOnePad_HeldAsLongAsItLikes_AndItClicksOnce()
         {
             Placed();
-            Grasp();
-            Vector3 p0 = _c.Space.Position;
-            float s0 = _c.Space.Scale, yaw0 = _c.Space.Rotation.eulerAngles.y;
-
-            Hands(new Vector3(0.0f, 1.3f, 0.6f), new Vector3(0.2f, 1.3f, 0.6f), true);
-            Step(0.05f);
-            // The hands moved ten centimetres sideways, 35 cm above the plane the battlefield stands on and at
-            // 60 cm of the eye: the pivot on the plane moves with the ray, here 17.5 cm (the ray reaches the
-            // plane 1.75 times as far out as the hands).
-            Assert.That(_c.Space.Position.x - p0.x, Is.EqualTo(0.175f).Within(0.03f), "the battlefield follows the hands' midpoint");
-            Assert.That(_c.Space.Position.z - p0.z, Is.EqualTo(0f).Within(0.03f), "a sideways move does not slide it away");
-            Assert.That(_c.Space.Scale, Is.EqualTo(s0).Within(s0 * 0.001f), "without turning or scaling");
-
-            Hands(new Vector3(-0.2f, 1.3f, 0.6f), new Vector3(0.4f, 1.3f, 0.6f), true);
-            Step(0.05f);
-            Assert.That(_c.Space.Scale / s0, Is.EqualTo(2.0f).Within(0.06f), "three times the distance is held at the limit of twice");
-            Assert.That(_c.Space.Scale / s0, Is.LessThanOrEqualTo(2.0f + 1e-3f), "never past twice the placed scale");
-
-            // Turn the line of the hands by a quarter turn: the right hand goes behind, the left stays.
-            Hands(new Vector3(-0.2f, 1.3f, 0.6f), new Vector3(-0.2f, 1.3f, 0.2f), true);
-            Step(0.05f);
-            float turned = Mathf.DeltaAngle(yaw0, _c.Space.Rotation.eulerAngles.y);
-            Assert.That(Mathf.Abs(turned), Is.EqualTo(90f).Within(12f), "a quarter turn about the vertical");
-            Assert.That(Mathf.Abs(Mathf.DeltaAngle(0f, _c.Space.Rotation.eulerAngles.x)), Is.LessThan(0.01f), "and only about the vertical");
-
-            // Let go: the battlefield stays.
-            Hands(new Vector3(-0.2f, 1.3f, 0.6f), new Vector3(-0.2f, 1.3f, 0.2f), false);
+            Aim(Head, World(new SpatialTarget { IsPad = true, Index = 0 }));
             Step(0.016);
-            Assert.That(_c.Gesture.BlocksSingleHand, Is.False, "let go: no two-hand gesture any more");
-            Vector3 kept = _c.Space.Position;
-            Hands(new Vector3(0.5f, 1.3f, 0.6f), new Vector3(0.7f, 1.3f, 0.6f), false);
+            Assert.That(_c.Hover.HasValue && _c.Hover.Value.IsPad && _c.Hover.Value.Index == 0, Is.True, "the ray is on pad 0");
+            Press(true);
             Step(0.016);
-            Assert.That(_c.Space.Position, Is.EqualTo(kept), "hands that move without pinching do not move the battlefield");
+            Assert.That(_picked, Is.Empty, "the press alone picks nothing");
+            for (int i = 0; i < 30; i++) Step(0.05f);   // held for a second and a half
+            Assert.That(_picked, Is.Empty, "held: still nothing");
+            Press(false);
+            Step(0.016);
+            Assert.That(_picked.Count, Is.EqualTo(1), "one click");
+            Assert.That(_picked[0].IsPad && _picked[0].Index == 0, Is.True);
+            Step(0.016);
+            Assert.That(_picked.Count, Is.EqualTo(1), "and not a second one the frame after");
         }
 
         [Test]
-        public void AHandLostDuringManipulation_StopsIt_KeepsThePlace_AndBlocksSingleHandPicks()
+        public void AReleaseSomewhereElseIsNoClick()
         {
             Placed();
-            Grasp();
-            Vector3 p = _c.Space.Position;
-            _source.Buffer.SetHandTracked(Handedness.Left, false, _t);
+            Aim(Head, World(new SpatialTarget { IsPad = true, Index = 0 }));
+            Press(true);
             Step(0.016);
-            Assert.That(_c.Gesture.State, Is.EqualTo(GestureState.TrackingLost));
-            Assert.That(_c.Gesture.BlocksSingleHand, Is.True);
-            Assert.That(_c.Space.Position, Is.EqualTo(p), "the last valid place is kept");
-
-            // The right hand alone, pinching over a pad: nothing is picked while the gesture is lost.
-            Aim(_c.Space.LocalToWorld(SpatialTarget.Pad(2)));
-            _source.Buffer.SetPinching(Handedness.Right, true);
+            Aim(Head, World(new SpatialTarget { IsPad = true, Index = 1 }));
             Step(0.016);
-            Assert.That(_c.Hover, Is.Null);
-            Assert.That(_picked.Count, Is.EqualTo(0), "nothing picked");
+            Press(false);
+            Step(0.016);
+            Assert.That(_picked, Is.Empty, "pressed on one pad, released on another: nothing");
         }
 
         [Test]
-        public void BackFromALoss_NothingJumps_TheNextGestureTakesANewBase()
+        public void TheOrders_DragTheBattlefieldAlongItsPlane_ScaleItAndTurnIt()
         {
             Placed();
-            Grasp();
-            Hands(new Vector3(0.0f, 1.3f, 0.6f), new Vector3(0.2f, 1.3f, 0.6f), true);
-            _source.Buffer.SetHandTracked(Handedness.Right, false, _t);
+            Vector3 at = _c.Space.Position;
+            Assert.That(_c.MoveMode, Is.False);
+            _c.SetMoveMode(true);
+            Assert.That(_c.MoveMode, Is.True);
+            Aim(Head, at);
+            Press(true);
             Step(0.016);
-            Vector3 kept = _c.Space.Position;
+            Assert.That(_c.State, Is.EqualTo(PlacementState.Moving), "a press on the battlefield in move mode drags it");
+            Vector3 basePos = _c.Space.Position;
+            Aim(Head, at + new Vector3(0.3f, 0f, -0.2f));   // the ray's point on the plane moves
+            Step(0.016);
+            Assert.That(Vector3.Distance(_c.Space.Position, basePos), Is.GreaterThan(0.2f), "the battlefield follows the ray's point on its plane");
+            Assert.That(_c.Space.Position.y, Is.EqualTo(basePos.y).Within(0.001f), "and stays on its plane");
+            Press(false);
+            Step(0.016);
+            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed), "let go: it stays where the drag brought it");
+            Vector3 moved = _c.Space.Position;
 
-            // The right hand comes back far away, still pinching: nothing moves.
-            _source.Buffer.SetHandTracked(Handedness.Right, true, _t);
-            Hand(Handedness.Right, new Vector3(0.6f, 1.0f, 0.3f), true);
-            Step(0.05f);
-            Assert.That(_c.Space.Position, Is.EqualTo(kept), "no jump: a hand that comes back does not resume the gesture");
+            float scale = _c.Space.Scale;
+            _c.ScaleBy(_c.ScaleStep);
+            Assert.That(_c.Space.Scale, Is.EqualTo(scale * 1.1f).Within(0.0001f), "放大: a tenth more");
+            Assert.That(_c.Space.Position, Is.EqualTo(moved), "place kept");
+            _c.ScaleBy(-100f);
+            Assert.That(_c.Space.Scale, Is.EqualTo(Mathf.Max(0.02f, _c.InitialScale * 0.6f)).Within(0.001f), "not below the lowest scale (the safety limit of 2 cm stands above six tenths)");
+            _c.ScaleBy(100f);
+            Assert.That(_c.Space.Scale, Is.EqualTo(_c.InitialScale * 2.0f).Within(0.001f), "not above the highest");
+            _c.ResetScale();
+
+            float yaw = _c.Space.Rotation.eulerAngles.y;
+            _c.RotateBy(_c.RotateStep);
+            float turned = Mathf.Repeat(_c.Space.Rotation.eulerAngles.y - yaw + 180f, 360f) - 180f;
+            Assert.That(turned, Is.EqualTo(15f).Within(0.01f), "右旋: a step to the right about the vertical");
+            Assert.That(_c.Space.Position, Is.EqualTo(moved), "place kept");
+        }
+
+        [Test]
+        public void ADragCancelledByTheBackKey_OrByAPointerLost_PutsTheBattlefieldBack()
+        {
+            Placed();
+            Vector3 at = _c.Space.Position;
+            _c.SetMoveMode(true);
+            Aim(Head, at);
+            Press(true);
+            Step(0.016);
+            Assert.That(_c.State, Is.EqualTo(PlacementState.Moving));
+            Aim(Head, at + new Vector3(0.25f, 0f, 0f));
+            Step(0.016);
+            _source.Buffer.SetCancel();
+            Step(0.016);
             Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
+            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "the back key: back where the drag began");
 
-            // Both open: idle again. A new grasp starts from where things are now.
-            Hands(new Vector3(0.0f, 1.3f, 0.6f), new Vector3(0.2f, 1.3f, 0.6f), false);
+            Press(false);
             Step(0.016);
-            Assert.That(_c.Gesture.BlocksSingleHand, Is.False, "idle again: one hand may point");
-            Grasp();
-            Assert.That(Vector3.Distance(_c.Space.Position, kept), Is.LessThan(1e-5f), "taking the base moves nothing");
-        }
-
-        void Aim(Vector3 pointInXrSpace)
-        {
-            Vector3 from = new Vector3(0.08f, 1.4f, 0.1f);
-            Quaternion look = Quaternion.LookRotation((pointInXrSpace - from).normalized);
-            _source.Buffer.SetHandPose(Handedness.Right, from, from, new Pose(from, look), true, _t);
-        }
-
-        [Test]
-        public void AfterATransform_APadAndAGateArePickedByTheirRulesIndex()
-        {
-            Placed();
-            Grasp();
-            Hands(new Vector3(-0.3f, 1.3f, 0.6f), new Vector3(0.5f, 1.3f, 0.6f), true);
-            Step(0.05f);
-            Hands(new Vector3(-0.3f, 1.3f, 0.6f), new Vector3(0.5f, 1.3f, 0.6f), false);
+            Aim(Head, at);
+            Press(true);
             Step(0.016);
-            Assert.That(_c.Space.IsIdentity, Is.False);
-
-            Aim(_c.Space.LocalToWorld(SpatialTarget.Pad(4)));
+            Aim(Head, at + new Vector3(-0.25f, 0f, 0f));
             Step(0.016);
-            Assert.That(_c.Hover.HasValue && _c.Hover.Value.IsPad && _c.Hover.Value.Index == 4, Is.True, "pad 4 hovered");
-            _source.Buffer.SetPinching(Handedness.Right, true);
-            Step(0.05f);
-            Assert.That(_picked.Count, Is.EqualTo(0), "a pinch is a pick only when it is held: a pinch that begins a two-hand gesture picks nothing");
-            Step(0.05f);
-            Assert.That(_c.PickHold01, Is.GreaterThan(0.3f).And.LessThan(0.8f), "and the hold shows how far it has come");
-            Step(0.2f);
-            Assert.That(_picked.Count, Is.EqualTo(1));
-            Assert.That(_picked[0].IsPad && _picked[0].Index == 4, Is.True);
-            Step(0.2f);
-            Assert.That(_picked.Count, Is.EqualTo(1), "a pinch held on keeps being one pick");
-            _source.Buffer.SetPinching(Handedness.Right, false);
+            _source.Buffer.SetPointerTracked(false, TrackingState.Lost, _t);
             Step(0.016);
-            // A pinch let go at once: no pick.
-            _source.Buffer.SetPinching(Handedness.Right, true);
-            Step(0.05f);
-            _source.Buffer.SetPinching(Handedness.Right, false);
-            Step(0.2f);
-            Assert.That(_picked.Count, Is.EqualTo(1), "a pinch too short picks nothing");
-
-            Aim(_c.Space.LocalToWorld(SpatialTarget.Gate(3)));
+            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
+            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "the pointer lost: the drag is cancelled, nothing drifts");
+            _source.Buffer.SetPointerTracked(true, TrackingState.Tracking, _t);
+            _source.Buffer.SetRay(new Pose(Head, Quaternion.LookRotation(Vector3.forward)), true, _t);
             Step(0.016);
-            Assert.That(_c.Hover.HasValue && !_c.Hover.Value.IsPad && _c.Hover.Value.Index == 3, Is.True, "gate 3 hovered");
-        }
-
-        [Test]
-        public void TwoHandsAtWork_ANearbyPadIsNotPicked()
-        {
-            Placed();
-            Aim(_c.Space.LocalToWorld(SpatialTarget.Pad(1)));
-            Vector3 left = _source.Frame.Right.AimPose.position;
-            Hands(left, left + Vector3.right * 0.2f, true);
-            Step(0.05f);
-            Assert.That(_c.Gesture.BlocksSingleHand, Is.True);
-            Assert.That(_c.Hover, Is.Null);
-            Assert.That(_picked.Count, Is.EqualTo(0), "nothing picked");
         }
 
         [Test]
         public void NoRay_NoHit_NoOldHit()
         {
             Placed();
-            Aim(_c.Space.LocalToWorld(SpatialTarget.Pad(1)));
+            Aim(Head, World(new SpatialTarget { IsPad = true, Index = 2 }));
             Step(0.016);
-            Assert.That(_c.Hover, Is.Not.Null);
-            _source.Buffer.SetRayValid(Handedness.Right, false);
+            Assert.That(_c.Hover.HasValue, Is.True);
+            _source.Buffer.SetRay(default(Pose), false, _t);
             Step(0.016);
-            Assert.That(_c.Hover, Is.Null, "without a ray the hit is cleared");
-            _source.Buffer.SetPinching(Handedness.Right, true);
-            Step(0.016);
-            Assert.That(_picked.Count, Is.EqualTo(0), "and no old hit is confirmed");
+            Assert.That(_c.Hover.HasValue, Is.False, "no ray: the hit is cleared, not kept");
         }
 
         [Test]
         public void HeadTrackingLost_StopsEverything_AndComesBackWhereItWas()
         {
             Placed();
-            Vector3 p = _c.Space.Position;
+            Vector3 at = _c.Space.Position;
             _source.Buffer.SetHeadTracking(TrackingState.Lost);
-            Hand(Handedness.Right, new Vector3(0.9f, 1.0f, 0.9f), true);
+            Step(0.016);
             Assert.That(_c.State, Is.EqualTo(PlacementState.TrackingLost));
             _source.Buffer.SetHeadTracking(TrackingState.Tracking);
             Step(0.016);
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Recovery));
             Step(0.016);
             Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
-            Assert.That(_c.Space.Position, Is.EqualTo(p));
+            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "nothing moved");
         }
 
         [Test]
-        public void Orders_ResetScale_PlaceAgain_Cancel()
+        public void Orders_ReplaceAndReset()
         {
             Placed();
-            Grasp();
-            Hands(new Vector3(-0.3f, 1.3f, 0.6f), new Vector3(0.5f, 1.3f, 0.6f), true);
-            Step(0.05f);
-            float big = _c.Space.Scale;
-            Assert.That(big, Is.GreaterThan(_c.InitialScale));
-            _c.Cancel();
-            Step(0.016);
-            Assert.That(_c.Space.Scale, Is.EqualTo(_c.InitialScale).Within(_c.InitialScale * 0.01f), "cancel puts back the scale of the gesture's base");
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
-
-            _c.ResetScale();
-            Assert.That(_c.Space.Scale, Is.EqualTo(_c.InitialScale).Within(1e-5f));
+            Vector3 at = _c.Space.Position;
+            _c.ScaleBy(0.5f);
             _c.Replace();
-            Assert.That(_c.State, Is.EqualTo(PlacementState.PlacementPreview));
-            _c.Confirm();
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
+            Assert.That(_c.State, Is.EqualTo(PlacementState.PlacementPreview), "重新放置: the preview again");
+            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "from where it was");
+            _c.Reset();
+            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed), "复位: placed at once");
+            Assert.That(_c.Space.Scale, Is.EqualTo(_c.InitialScale).Within(0.0001f), "at the scale it was first placed at");
+            // A metre ahead of the eyes on their plane: the default place.
+            Assert.That(Vector3.Distance(_c.Space.Position, new Vector3(Head.x, Head.y - 0.35f, Head.z + 1f)), Is.LessThan(0.01f));
+        }
+
+        [Test]
+        public void AfterATransform_APadAndAGateAreHoveredByTheirRulesIndex()
+        {
+            Placed();
+            _c.ScaleBy(0.4f);
+            _c.RotateBy(37f);
+            _c.Space.Set(_c.Space.Position + new Vector3(0.3f, 0f, -0.4f), _c.Space.Rotation, _c.Space.Scale);
+            for (int i = 0; i < SpatialTarget.PadCount; i++)
+            {
+                SpatialTarget pad = new SpatialTarget { IsPad = true, Index = i };
+                Aim(Head, World(pad));
+                Step(0.016);
+                Assert.That(_c.Hover.HasValue && _c.Hover.Value.IsPad && _c.Hover.Value.Index == i, Is.True, "pad " + i);
+            }
+            for (int i = 0; i < SpatialTarget.GateCount; i++)
+            {
+                SpatialTarget gate = new SpatialTarget { IsPad = false, Index = i };
+                Aim(Head, World(gate));
+                Step(0.016);
+                Assert.That(_c.Hover.HasValue && !_c.Hover.Value.IsPad && _c.Hover.Value.Index == i, Is.True, "gate " + i);
+            }
         }
     }
 }
