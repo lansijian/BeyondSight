@@ -100,6 +100,7 @@ namespace BeyondSight.XR
                 ThreeDofEventInput three = ThreeDofEventInput.Instance;
                 three.Initialize(parent);
                 three.SetActiveType(ThreeDofEventInput.SleepActiveType.AnyKeyDown);
+                HideSdkRay(three);
                 three.ActiveModule();
                 three.ResetImuAxisY();
                 ThreeDofEventInput.OnThreeDofSleep += OnSleep;
@@ -118,7 +119,38 @@ namespace BeyondSight.XR
 
         void OnSleep(bool asleep)
         {
-            Debug.Log("[XR] controller: the SDK's ray " + (asleep ? "went to sleep" : "woke"));
+            Debug.Log("[XR] controller: the SDK's ray " + (asleep ? "went to sleep" : "woke") + " (its visuals are off; the game draws its own ray and keeps reading the pose)");
+            if (!asleep && ModuleStarted)
+            {
+                try { HideSdkRay(ThreeDofEventInput.Instance); } catch (Exception) { }
+            }
+        }
+
+        /// <summary>
+        /// The SDK's interactor keeps giving the ray's pose, but its own line and cursor are not shown: the game draws
+        /// THE ray (SpatialBattlefieldView) from the same pose, and there is to be one visible ray. The renderers are
+        /// disabled, not the objects (the module wakes them by setting the objects active); what was found is logged once.
+        /// </summary>
+        bool _sdkRayLogged;
+        void HideSdkRay(ThreeDofEventInput three)
+        {
+            if (three == null || three.Interactor == null) return;
+            var text = new System.Text.StringBuilder();
+            int n = 0;
+            foreach (Renderer r in three.Interactor.GetComponentsInChildren<Renderer>(true))
+            {
+                r.enabled = false;
+                n++;
+                if (!_sdkRayLogged && n <= 8)
+                    text.Append("
+  [XR] controller: SDK renderer " + r.gameObject.name + " was enabled " + r.gameObject.activeInHierarchy + " layer " + r.gameObject.layer +
+                                " material " + (r.sharedMaterial != null ? r.sharedMaterial.name + "/" + r.sharedMaterial.shader.name : "none") + (r is LineRenderer l ? " width " + l.startWidth.ToString("0.000") : ""));
+            }
+            if (!_sdkRayLogged)
+            {
+                _sdkRayLogged = true;
+                Debug.Log("[XR] controller: the SDK interactor " + three.Interactor.name + " active " + three.Interactor.gameObject.activeInHierarchy + ", " + n + " renderers switched off" + text);
+            }
         }
 
         // ---- scene coordinates to the room ----

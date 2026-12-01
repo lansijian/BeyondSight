@@ -134,7 +134,7 @@ namespace BeyondSight.Tests
         [UnityTest, Timeout(300000)]
         public IEnumerator Screenshots_OfTheSimulator()
         {
-            for (int i = 0; i < 30 && _view.Controller.State != PlacementState.PlacementPreview; i++) yield return null;
+            for (int i = 0; i < 30 && _view.Controller.State != PlacementState.Placed; i++) yield return null;
             // 1. The placement: the battlefield follows the hand's ray to a spot on the table; the orders are low before the eyes.
             HeadPoseState head = LaunchContext.SpatialInput.Frame.Head;
             Vector3 forward = head.Rotation * Vector3.forward; forward.y = 0f; forward = forward.normalized;
@@ -144,7 +144,7 @@ namespace BeyondSight.Tests
             Shoot("01_放置战场_模拟器");
 
             // 2. Placed, two guards set by hand, the console and a pad's panel open.
-            yield return Press("Orders", "placeConfirm");
+            for (int i = 0; i < 600 && _view.Controller.State != PlacementState.Placed; i++) yield return null;   // placed once by itself (AR03-H3)
             yield return Pick(true, 0);
             yield return Press("Context", "deploy0");
             yield return Pick(true, 4);

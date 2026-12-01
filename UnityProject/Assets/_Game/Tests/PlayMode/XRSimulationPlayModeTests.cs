@@ -131,16 +131,18 @@ namespace BeyondSight.Tests
             Assert.That(camera.transform.parent != null && camera.transform.parent.name == "XrRigPlacement", Is.True, "the head camera sits under the rig placement");
 
             // 1. The battlefield is placed at its configured width, and the camera stands at the inverse of it.
-            Assert.That(view.Controller.State, Is.EqualTo(PlacementState.PlacementPreview), "a tracked head opens on the placement preview");
+            // The battlefield is placed once, when the head has been tracked steadily for a moment (AR03-H3): no
+            // preview, nothing to confirm.
+            float placedBy = Time.realtimeSinceStartup + 6f;   // by time: the batch run's frames are short and the placement waits for a steady head
+            while (view.Controller.State != PlacementState.Placed && Time.realtimeSinceStartup < placedBy) yield return null;
+            Assert.That(view.Controller.State, Is.EqualTo(PlacementState.Placed), "a tracked head gets the battlefield placed once");
             BattlefieldSpace space = view.Controller.Space;
             Assert.That(BattlefieldSpace.LocalBounds.size.x * space.Scale, Is.EqualTo(0.9f).Within(0.001f));
             var simulator = Object.FindObjectOfType<SpatialSimulator>();
             Assert.That(simulator, Is.Not.Null);
-            Assert.That(Vector3.Distance(camera.transform.position, space.WorldToLocal(simulator.HeadPosition)), Is.LessThan(0.001f), "the camera is the head, seen through the battlefield's place");
+            Assert.That(Vector3.Distance(camera.transform.position, space.WorldToLocal(simulator.HeadPosition)), Is.LessThan(0.001f), "the camera is the head, seen through the battlefield's space");
 
-            // 2. Confirmed: placed.
-            view.Controller.Confirm();
-            yield return null;
+            // 2. Placed, by that one placement.
             Assert.That(view.Controller.State, Is.EqualTo(PlacementState.Placed));
 
             // 3. New objects of the game are in the battlefield's own space, which is not moved: the battle runs.
@@ -148,14 +150,10 @@ namespace BeyondSight.Tests
             Assert.That(battle.State, Is.Not.Null);
             Assert.That(battle.HasCamera, Is.True, "the battle draws through the head camera");
 
-            // 4. Orders: place again → preview; reset scale → the placed scale.
-            view.Controller.Replace();
-            Assert.That(view.Controller.State, Is.EqualTo(PlacementState.PlacementPreview));
-            yield return null;
-            yield return null;
-            view.Controller.Confirm();
-            Assert.That(view.Controller.State, Is.EqualTo(PlacementState.Placed));
+            // 4. Nothing moves it any more: the pointer's orders of AR03-H2 are gone (the user saw the battlefield swing
+            //    with the Station on the device); the scale is the placed scale.
             Assert.That(space.Scale, Is.EqualTo(view.Controller.InitialScale).Within(1e-5f));
+            Assert.That(view.Controller.AnchorDistance, Is.InRange(0.9f, 2.6f), "placed before the eyes within the configured distances");
         }
     }
 }

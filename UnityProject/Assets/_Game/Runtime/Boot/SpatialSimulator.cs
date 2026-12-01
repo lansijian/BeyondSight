@@ -12,7 +12,6 @@
 //   right button, Esc  cancel
 //   head:  W A S D or arrows  move      Q E  down / up      hold the right mouse button and move: look
 //   F5 the pointer lost   F7 or F9 all lost   F8 or F10 back
-//   F12 place the battlefield again      Tab confirm the placement
 using UnityEngine;
 
 namespace BeyondSight.Boot
@@ -130,14 +129,6 @@ namespace BeyondSight.Boot
             else b.SetRay(default(Pose), false, now);
             b.SetPrimary(Input.GetMouseButton(0));
             if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape)) b.SetCancel();
-
-            // ---- orders to the battlefield ----
-            var view = FindObjectOfType<Spatial.SpatialBattlefieldView>();
-            if (view != null && view.Controller != null)
-            {
-                if (Input.GetKeyDown(KeyCode.F12)) view.Controller.Replace();
-                if (Input.GetKeyDown(KeyCode.Tab)) view.Controller.Confirm();
-            }
         }
     }
 

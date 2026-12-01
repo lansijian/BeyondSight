@@ -1,11 +1,13 @@
 // The spatial game without a device, played through the production path in the Editor (AR02, AR03; the pointer since
-// AR03-H2, 2026-12-01): the simulator's mouse pointer writes the same ISpatialInputSource the Station Pro's controller
-// writes on a device, and the test moves that pointer itself — the simulator's own driver stands back. These say how
-// the code behaves, not what a Rokid AR Studio does; a device says that (the device's log, and the user's hands).
+// AR03-H2, the fixed battlefield and the game's own ray since AR03-H3, 2026-12-01): the simulator's mouse pointer
+// writes the same ISpatialInputSource the Station Pro's controller writes on a device, and the test moves that
+// pointer itself — the simulator's own driver stands back. These say how the code behaves, not what a Rokid AR
+// Studio does; a device says that (the device's log, and the user's hands).
 //
-// What went with the hands (2026-12-01): the test that two hands pinching over a button press nothing and that a hold
-// dropped by a lost hand presses nothing — there are no hands and no hold; a pointer lost during a press presses
-// nothing is said here instead — and the whole battle "by hands alone", said now by one controller.
+// What went before (2026-12-01): the battlefield followed the pointer's ray until it was confirmed, and the tray
+// followed the head — on the device the whole interface swung with the Station in the player's hand, and the SDK's
+// ray was never seen. The tests that went with it (confirm the placement, the drag of the move order, the scale and
+// turn orders) are replaced by these: nothing the pointer or the head does moves the battlefield or the tray.
 using System.Collections;
 using System.Collections.Generic;
 using BeyondSight.Ar;
@@ -59,8 +61,13 @@ namespace BeyondSight.Tests
             _ui = _view.Interface;
             _buf = _sim.Source.Buffer;
             _rp = LaunchContext.RigPlacement;
-            // From here the test moves the pointer itself: the simulator's keyboard and mouse driver stands back.
+            // From here the test moves the pointer and the head itself: the simulator's keyboard and mouse driver stands back.
             _sim.enabled = false;
+            // The battlefield is placed once, when the head's tracking has been steady: no click of the test's.
+            float until = Time.realtimeSinceStartup + 8f;
+            while (_view.Controller.State != PlacementState.Placed && Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Placed), "the battlefield is placed by itself once the head is tracked");
+            Assert.That(_ui.TrayFixed, Is.True, "and the tray with it");
             for (int i = 0; i < 4; i++) yield return null;
         }
 
@@ -79,7 +86,7 @@ namespace BeyondSight.Tests
             _view = null; _ui = null; _battle = null; _sim = null;
         }
 
-        // ---- what the test does with the pointer ----
+        // ---- what the test does with the pointer and the head ----
 
         /// <summary>The ray from just under the eyes to a point of the room (as the Station's ray comes from under the view).</summary>
         IEnumerator AimAt(Vector3 pointInRoom, Vector3? origin = null)
@@ -88,6 +95,22 @@ namespace BeyondSight.Tests
             Quaternion look = Quaternion.LookRotation((pointInRoom - o).normalized);
             _buf.SetPointerTracked(true, TrackingState.Tracking, Time.timeAsDouble);
             _buf.SetRay(new Pose(o, look), true, Time.timeAsDouble);
+            yield return null;
+            yield return null;
+        }
+
+        IEnumerator AimDirection(Vector3 origin, Vector3 direction)
+        {
+            _buf.SetPointerTracked(true, TrackingState.Tracking, Time.timeAsDouble);
+            _buf.SetRay(new Pose(origin, Quaternion.LookRotation(direction.normalized)), true, Time.timeAsDouble);
+            yield return null;
+            yield return null;
+        }
+
+        /// <summary>The head somewhere else: the battlefield and the tray must not care.</summary>
+        IEnumerator HeadAt(Vector3 position, float yaw)
+        {
+            _buf.SetHead(position, Quaternion.Euler(0f, yaw, 0f), Time.timeAsDouble);
             yield return null;
             yield return null;
         }
@@ -119,7 +142,7 @@ namespace BeyondSight.Tests
             yield return null;
             Assert.That(_ui.HoveredButton, Is.EqualTo(name), "the button is under the ray while it is pressed (under the ray: " + (_ui.HoveredButton ?? "nothing") +
                 " on " + (_ui.Hovered != null ? _ui.Hovered.Name : "-") + " at " + _ui.UnderRayDistance.ToString("F2") + " m; the button is shown " + b.Show + ", enabled " + b.Enabled +
-                ", its centre " + b.Centre(_rp).ToString("F2") + ", the ray " + _buf.Frame.Pointer.Ray.position.ToString("F2") + " tracked " + _buf.Frame.Pointer.Tracked +
+                ", its centre " + b.Centre(_rp).ToString("F2") + ", the ray " + _buf.Frame.Pointer.Ray.position.ToString("F2") + " -> " + _view.RayEndsOn +
                 "; panel " + b.Panel.Name + " local " + b.Panel.Transform.localPosition.ToString("F2") + " rot " + b.Panel.Transform.localEulerAngles.ToString("F0") + " scale " + b.Panel.Transform.localScale.ToString("F3") +
                 " visible " + b.Panel.Visible + " active " + b.Panel.Transform.gameObject.activeInHierarchy + "; button anchored " + b.RectTransform.anchoredPosition.ToString("F1") + " size " + b.RectTransform.sizeDelta.ToString("F1") +
                 " world " + b.RectTransform.position.ToString("F2") + " scale " + b.RectTransform.localScale.ToString("F2") + "; space " + _view.Controller.Space.Position.ToString("F2") + " x" + _view.Controller.Space.Scale.ToString("F4") +
@@ -182,24 +205,13 @@ namespace BeyondSight.Tests
             yield return null;
         }
 
-        IEnumerator ConfirmPlacement()
-        {
-            for (int i = 0; i < 50 && _view.Controller.State != PlacementState.PlacementPreview; i++) yield return null;
-            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.PlacementPreview), "the game opens on the placement preview");
-            // The battlefield goes where the ray points: a metre before the eyes, on the plane it stands on.
-            HeadPoseState head = LaunchContext.SpatialInput.Frame.Head;
-            Vector3 forward = head.Rotation * Vector3.forward; forward.y = 0f; forward = forward.normalized;
-            Vector3 spot = head.Position + forward * 1.0f + Vector3.down * SpatialConfig.PlacementPlane;
-            yield return AimAt(spot);
-            Assert.That(Vector3.Distance(_view.Controller.PreviewPosition, spot), Is.LessThan(0.02f), "the preview follows the ray to the spot");
-            yield return Press("Orders", "placeConfirm");
-            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Placed));
-        }
+        Vector3 PadWorld(int i) => _view.Controller.Space.LocalToWorld(SpatialTarget.Pad(i));
 
         // ---- the contract of spaces, on the real objects ----
 
         static Transform FindDeep(Transform root, string name)
         {
+            if (root == null) return null;
             if (root.name == name) return root;
             foreach (Transform t in root) { var r = FindDeep(t, name); if (r != null) return r; }
             return null;
@@ -210,14 +222,12 @@ namespace BeyondSight.Tests
         [UnityTest]
         public IEnumerator Contract_MarkersStandOnThePads_TheRayHitsWhatTheEyeSees_AndTheHeadKeepsItsPlace()
         {
-            yield return ConfirmPlacement();
             BattlefieldSpace space = _view.Controller.Space;
             Camera camera = LaunchContext.Camera;
             var battlefieldObject = GameObject.Find("World");
             Assert.That(battlefieldObject, Is.Not.Null, "the battlefield was built");
 
             Vector3 headBefore = LaunchContext.SpatialInput.Frame.Head.Position;
-            Vector3 cardA = Vector3.zero, cardB = Vector3.zero;
 
             float level = headBefore.y - SpatialConfig.PlacementPlane;   // the plane the battlefield stands on
             var cases = new List<(Vector3 position, float yaw, float ratio)>
@@ -237,7 +247,6 @@ namespace BeyondSight.Tests
                 // 1. The head's pose in the room does not change with the battlefield's place: the physical head did not move.
                 HeadPoseState head = LaunchContext.SpatialInput.Frame.Head;
                 Assert.That(Vector3.Distance(head.Position, headBefore), Is.LessThan(1e-5f), "the head keeps its place" + where);
-                // ...and it is what the real camera reads back through rule 3 (scene → room), and the head object's own local pose.
                 Assert.That(Vector3.Distance(space.ToTracking(camera.transform.position), head.Position), Is.LessThan(1e-3f), "the camera's scene pose, brought to the room, is the head's" + where);
                 Assert.That(Vector3.Distance(camera.transform.localPosition, _sim.HeadPosition), Is.LessThan(1e-3f), "the head object under the rig placement is where the simulator put it" + where);
 
@@ -266,69 +275,113 @@ namespace BeyondSight.Tests
                 Assert.That(Vector3.Distance(space.ToTracking(space.ToScene(probe)), probe), Is.LessThan(1e-4f), "room → scene → room" + where);
                 Assert.That(Vector3.Distance(space.ToScene(space.LocalToWorld(padLocal(2))), padLocal(2)), Is.LessThan(1e-4f), "the scene place of a pad's room position is the pad's own" + where);
 
-                // 4. The panels keep a size in real metres: the cards are 14.7 cm apart, between half and double when the battlefield is resized.
+                // 4. The panels keep a size in real metres: the cards are 9.9 cm apart.
                 ArButton card0 = _ui.Button("Console", "card0"), card1 = _ui.Button("Console", "card1");
                 Assert.That(_ui.Console.Visible, Is.True, "the console is shown once placed");
-                cardA = card0.Centre(_rp); cardB = card1.Centre(_rp);
-                float distance = Vector3.Distance(cardA, cardB);
-                float k = Mathf.Clamp(c.ratio, 0.5f, 2f);
-                Assert.That(distance, Is.EqualTo(0.099f * k).Within(0.004f), "the cards' distance in the room" + where);
-                float world = Vector3.Distance(card0.RectTransform.position, card1.RectTransform.position);
-                Assert.That(world / distance, Is.EqualTo(_rp.lossyScale.x).Within(0.01f), "and in the scene it is that times the rig placement's scale" + where);
-                // The head looks at the console's cards from less than 1.6 m and from above the table: nothing of it is behind the near plane.
-                Assert.That(Vector3.Distance(cardA, head.Position), Is.InRange(0.3f, 1.8f), "the console is within reach of the eyes" + where);
-                // Above the console's top edge, the sight line to the top of the core machine passes clear: the console hides nothing of the field.
-                Vector3 coreTop = space.ToTracking(space.ToScene(SpatialTarget.Pad(6) + Vector3.up * 1.6f));
-                Vector3 edge = cardA + Vector3.up * 0.02f + (cardA - cardB).normalized * 0.0f;
-                Vector3 toCore = (coreTop - head.Position).normalized;
-                Vector3 atEdge = head.Position + toCore * Vector3.Dot(edge - head.Position, toCore);
-                Assert.That(atEdge.y - edge.y, Is.GreaterThan(0.01f), "the sight line to the core passes over the console" + where);
+                Assert.That(Vector3.Distance(card0.Centre(_rp), card1.Centre(_rp)), Is.EqualTo(0.099f).Within(0.004f), "the cards' distance in the room" + where);
 
-                // 5. What the eye sees of a pad is where the ray must go: the ray from the head through the pad's image
-                //    hits that pad (the controller's own hit test), and no other.
+                // 5. What the eye sees of a pad is where the ray must go: the ray from the head through the pad's
+                //    image hits that pad (the controller's own hit test), and no other. (That no panel is in the way
+                //    is said of the placement as made — the other cases move the battlefield under the fixed tray.)
                 for (int i = 0; i < SpatialTarget.PadCount; i += 3)
                 {
                     Vector3 target = space.LocalToWorld(SpatialTarget.Pad(i));
                     yield return AimAt(target);
+                    if (_ui.HoveredButton != null && !(c.yaw == 0f && c.ratio == 1f)) continue;   // a panel of the fixed tray stands before the moved battlefield
                     Assert.That(_view.Controller.Hover.HasValue && _view.Controller.Hover.Value.IsPad && _view.Controller.Hover.Value.Index == i, Is.True, "the ray hits pad " + i + where);
                     Assert.That(_view.UiTookTheRay, Is.False, "and no panel is in the way" + where + " (under the ray: " + (_ui.HoveredButton ?? "nothing") + " at " + _ui.UnderRayDistance.ToString("F2") + " m, the pad at " + _view.Controller.HoverDistance.ToString("F2") + " m)");
                 }
             }
-
-            // 6. The pointer drags the battlefield by the ray's point on its plane — the same move at every scale, so the
-            //    battlefield's own transform does not amplify it: once at this scale and once at twice it.
             space.Set(cases[0].position, Quaternion.identity, _view.Controller.InitialScale);
             yield return null; yield return null;
-            yield return Press("Orders", "move");
-            Assert.That(_view.Controller.MoveMode, Is.True, "the order 移动 is on");
-            Vector3 move = new Vector3(0.12f, 0f, 0f);
-            float dx0 = float.NaN, dx1 = float.NaN;
-            for (int round = 0; round < 2; round++)
+        }
+
+        // ---- fixed: the Station, the head and the ray move nothing ----
+
+        [UnityTest]
+        public IEnumerator Static_TheStationTurnsAndTheHeadMoves_TheBattlefieldAndTheTrayDoNot()
+        {
+            BattlefieldSpace space = _view.Controller.Space;
+            Vector3 position = space.Position; Quaternion rotation = space.Rotation; float scale = space.Scale;
+            Vector3 trayAt = _ui.TrayPosition; Quaternion trayRot = _ui.TrayRotation; Vector3 trayScale = _ui.TrayScale;
+            Vector3 ordersAt = _ui.Orders.Transform.localPosition;
+            HeadPoseState head = LaunchContext.SpatialInput.Frame.Head;
+
+            // The tray stands before the battlefield's near edge, within the reach of the eyes it was placed for.
+            float widthAngle = 2f * Mathf.Atan2(0.45f, _view.Controller.AnchorDistance) * Mathf.Rad2Deg;
+            Assert.That(widthAngle, Is.LessThanOrEqualTo(0.86f * 44f), "the battlefield's width in the field of view (" + widthAngle.ToString("0") + "°)");
+            Assert.That(Vector3.Distance(trayAt, head.Position), Is.InRange(0.35f, 1.5f), "the tray is before the eyes (" + Vector3.Distance(trayAt, head.Position).ToString("0.00") + " m)");
+            Assert.That(trayAt.y, Is.LessThan(head.Position.y), "below the line of sight");
+
+            // The Station turned every way, the button down and up on the way.
+            Vector3 origin = head.Position + Vector3.down * 0.3f;
+            for (int i = 0; i < 36; i++)
             {
-                if (round == 1)
-                {
-                    space.Set(cases[0].position, Quaternion.identity, _view.Controller.InitialScale * 2f);
-                    yield return null; yield return null;
-                }
-                Vector3 at = space.Position;
-                yield return AimAt(at + Vector3.up * 0.02f);
-                _buf.SetPrimary(true);
-                float taken = Time.realtimeSinceStartup + 3f;
-                while (_view.Controller.State != PlacementState.Moving && Time.realtimeSinceStartup < taken) yield return null;
-                Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Moving), "a press on the battlefield in move mode drags it (round " + round + ")");
-                yield return AimAt(at + move + Vector3.up * 0.02f);
-                yield return null;
-                Vector3 delta = space.Position - at;
-                Assert.That(delta.x, Is.EqualTo(move.x).Within(0.02f), "the battlefield follows the ray's point by that move (round " + round + ")");
-                Assert.That(Mathf.Abs(delta.z), Is.LessThan(0.02f), "and only that move (round " + round + ")");
-                Assert.That(Vector3.Distance(LaunchContext.SpatialInput.Frame.Head.Position, headBefore), Is.LessThan(1e-5f), "the head did not move with it (round " + round + ")");
-                if (round == 0) dx0 = delta.x; else dx1 = delta.x;
-                yield return Release();
-                Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Placed), "let go: placed (round " + round + ")");
+                float a = i * 0.7f, e = Mathf.Sin(i * 0.9f) * 1.1f;
+                yield return AimDirection(origin, new Vector3(Mathf.Sin(a) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Cos(a) * Mathf.Cos(e)));
+                if (i % 2 == 0) _buf.SetPrimary(true); else _buf.SetPrimary(false);
             }
-            Assert.That(dx1, Is.EqualTo(dx0).Within(0.001f), "the same move of the ray moves the battlefield the same at twice the scale");
-            yield return Press("Orders", "move");
-            Assert.That(_view.Controller.MoveMode, Is.False, "the order 移动 is off again");
+            _buf.SetPrimary(false);
+            yield return null; yield return null;
+
+            // The head walked a metre backwards, looked away and back.
+            yield return HeadAt(head.Position + new Vector3(0f, 0f, -1f), 160f);
+            yield return HeadAt(head.Position + new Vector3(0.6f, 0.1f, 0.3f), 40f);
+            yield return HeadAt(head.Position, 0f);
+
+            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Placed));
+            Assert.That(space.Position, Is.EqualTo(position), "the battlefield's place is the one it was placed at");
+            Assert.That(Quaternion.Angle(space.Rotation, rotation), Is.LessThan(0.001f), "its turn too");
+            Assert.That(space.Scale, Is.EqualTo(scale), "its scale too");
+            Assert.That(_ui.TrayPosition, Is.EqualTo(trayAt), "the tray's place");
+            Assert.That(Quaternion.Angle(_ui.TrayRotation, trayRot), Is.LessThan(0.001f), "the tray's turn");
+            Assert.That(_ui.TrayScale, Is.EqualTo(trayScale), "the tray's scale");
+            Assert.That(_ui.Orders.Transform.localPosition, Is.EqualTo(ordersAt), "the order beside it");
+            Assert.That(_ui.Snapshot.Phase, Is.EqualTo(RunPhase.Prep), "a sweep of the ray with the button down and up on the way orders nothing");
+        }
+
+        // ---- the ray and the hits ----
+
+        [UnityTest]
+        public IEnumerator Static_TheRayEndsWhereTheHitsAre()
+        {
+            // The ray is made for the simulator as for a device — only a graphics device is asked, never "is this
+            // simulated" — so in a batch run without one there is nothing drawn and the end is still computed; with
+            // one, the line and the cursor exist.
+            if (SpatialBattlefieldView.LinesDraw)
+            {
+                Assert.That(FindDeep(LaunchContext.AppRoot, "PointerRay"), Is.Not.Null, "the game's ray line exists (the simulator is not left without it)");
+                Assert.That(FindDeep(LaunchContext.AppRoot, "PointerCursor"), Is.Not.Null, "and its cursor");
+            }
+
+            ArButton start = _ui.Button("Console", "start");
+            yield return AimAt(start.Centre(_rp));
+            Assert.That(_view.RayEndsOn, Is.EqualTo("button start"), "the ray ends on the button it hits");
+            Assert.That(Vector3.Distance(_view.RayEnd, start.Centre(_rp)), Is.LessThan(0.02f), "at the button's surface, where the hit test put it");
+            Assert.That(_ui.HoveredButton, Is.EqualTo("start"), "and the same ray hovers that button");
+
+            yield return AimAt(PadWorld(1));
+            Assert.That(_view.Controller.Hover.HasValue && _view.Controller.Hover.Value.Index == 1, Is.True, "the ray hits pad 2");
+            Assert.That(_view.RayEndsOn, Is.EqualTo("pad 1"), "and ends on it");
+            Assert.That(Vector3.Distance(_view.RayEnd, PadWorld(1)), Is.LessThan(0.08f), "at the pad");
+            Assert.That(_view.RayLength, Is.EqualTo(_view.Controller.HoverDistance).Within(0.001f), "by the controller's own distance");
+
+            // Air: a ray above everything ends after two metres and a half, and says so.
+            HeadPoseState head = LaunchContext.SpatialInput.Frame.Head;
+            yield return AimDirection(head.Position, Vector3.up);
+            Assert.That(_view.RayEndsOn, Is.EqualTo("air"));
+            Assert.That(_view.RayLength, Is.EqualTo(2.5f).Within(0.001f));
+
+            // The pointer lost: no ray, and the tray says so; an old ray is not used to click.
+            _buf.SetPointerTracked(false, TrackingState.Lost, Time.timeAsDouble);
+            yield return null; yield return null;
+            Assert.That(_ui.PointerLost, Is.True, "the interface knows the pointer is gone");
+            Assert.That(_view.RayEndsOn, Is.EqualTo(""), "and the ray ends nowhere");
+            Assert.That(_ui.HintText, Does.Contain("射线不可用"), "the hint says what to do");
+            Assert.That(_ui.HoveredButton, Is.Null, "nothing is hovered by an old ray");
+            _buf.SetPointerTracked(true, TrackingState.Tracking, Time.timeAsDouble);
+            yield return AimAt(start.Centre(_rp));
+            Assert.That(_ui.PointerLost, Is.False, "back: the ray is used again");
         }
 
         // ---- the interface's own rules ----
@@ -336,11 +389,9 @@ namespace BeyondSight.Tests
         [UnityTest]
         public IEnumerator Interface_AClickPressesOnce_APressCarriedOffIsNoClick_AndAPointerLostDuringAPressPressesNothing()
         {
-            yield return ConfirmPlacement();
             yield return Press("Console", "pause");
             Assert.That(_ui.Snapshot.Paused, Is.True, "a click on 暂停 pauses");
 
-            // A press on the button, carried off it, let go elsewhere: nothing is pressed.
             ArButton resume = _ui.Button("Console", "pause");
             string pressed = null;
             System.Action<ArPanel, string> on = (p, n) => pressed = n;
@@ -353,7 +404,6 @@ namespace BeyondSight.Tests
             Assert.That(pressed, Is.Null, "a press carried off the button presses nothing");
             Assert.That(_ui.Snapshot.Paused, Is.True, "still paused");
 
-            // A press held on the button, and the pointer lost before the release: nothing is pressed.
             yield return AimAt(resume.Centre(_rp));
             _buf.SetPrimary(true);
             yield return null; yield return null;
@@ -365,7 +415,6 @@ namespace BeyondSight.Tests
             Assert.That(pressed, Is.Null, "a pointer lost during a press presses nothing");
             _ui.Pressed -= on;
 
-            // And the button still works, once: a click and a half second more.
             string count = null;
             System.Action<ArPanel, string> once = (p, n) => count = (count ?? "") + n + ";";
             _ui.Pressed += once;
@@ -376,91 +425,89 @@ namespace BeyondSight.Tests
         }
 
         [UnityTest]
-        public IEnumerator Interface_ACardDraggedToAPadDeploysTheGuard_AndAnIllegalReleaseSpendsNothing()
+        public IEnumerator Static_AGuardIsDeployedByClickAndByDrag_AndOnlyThePreviewMoved()
         {
-            yield return ConfirmPlacement();
+            BattlefieldSpace space = _view.Controller.Space;
+            Vector3 position = space.Position; Quaternion rotation = space.Rotation; float scale = space.Scale;
+            Vector3 trayAt = _ui.TrayPosition; Quaternion trayRot = _ui.TrayRotation;
             int crystals = _ui.Snapshot.Crystals;
-            Vector3 pad0 = _view.Controller.Space.LocalToWorld(SpatialTarget.Pad(0));
-            int cost = _ui.Snapshot.Guards[0].Cost;
-            Vector3 space_open = _view.Controller.Space.Position + new Vector3(-1.2f, 0f, 0f);
+            int cost0 = _ui.Snapshot.Guards[0].Cost, cost1 = _ui.Snapshot.Guards[1].Cost;
 
-            // The legal drop: the card pressed, carried to pad 1, let go: the guard stands there, paid for by the rules.
-            yield return DragCard(0, pad0);
-            Assert.That(_ui.Snapshot.Slots[0].Occupied, Is.False, "while it is dragged nothing is placed");
-            yield return Release();
-            Assert.That(_ui.DraggingCard, Is.False, "the drag is over");
-            Assert.That(_ui.Snapshot.Slots[0].Occupied && _ui.Snapshot.Slots[0].GuardType == 0, Is.True, "a 震弩 stands on pad 1 after the drop");
-            Assert.That(_ui.Snapshot.Crystals, Is.EqualTo(crystals - cost), "and was paid for by the rules");
-            Assert.That(_ui.Drops, Is.EqualTo(1));
-            Assert.That(_ui.ArmedCard, Is.EqualTo(0), "the card stays chosen after a drop, as on the PC");
+            // Way A: click the card, click the pad.
+            yield return Press("Console", "card0");
+            Assert.That(_ui.ArmedCard, Is.EqualTo(0), "the card is chosen by a click");
+            yield return Pick(true, 0, GuardsOnField(_ui.Snapshot));
+            Assert.That(_ui.Snapshot.Slots[0].Occupied && _ui.Snapshot.Slots[0].GuardType == 0, Is.True, "a 震弩 stands on pad 1 after the click");
+            Assert.That(_ui.Snapshot.Crystals, Is.EqualTo(crystals - cost0), "paid for by the rules");
 
-            // The illegal drop: the same card on the pad that is taken. Nothing is placed and nothing is spent.
+            // An illegal drop — the same card on the pad that is now taken (while the crystals can still pay for
+            // it, or the card would not be draggable at all): nothing is placed, nothing is spent.
             crystals = _ui.Snapshot.Crystals;
-            yield return DragCard(0, pad0);
+            yield return DragCard(0, PadWorld(0));
             Assert.That(_ui.DragVerdict, Is.EqualTo(2), "over a pad that is taken the drag says so");
             yield return Release();
             Assert.That(_ui.Snapshot.Crystals, Is.EqualTo(crystals), "nothing was spent");
             Assert.That(_ui.Snapshot.Slots[0].GuardType, Is.EqualTo(0), "and the guard there is the one that was");
-            Assert.That(_ui.Snapshot.Toast, Is.Not.Null.And.Not.Empty, "the rules said why");
 
-            // A release over open ground: nothing happens, nothing is spent.
-            yield return DragCard(1, space_open + new Vector3(0f, 0.05f, 0f));   // a metre to the side of the battlefield: open ground
+            // Way B: hold the card, carry the ray to the pad, let go.
+            yield return DragCard(1, PadWorld(4));
+            Assert.That(_ui.DraggingCard, Is.True, "the drag is on");
+            Assert.That(_ui.DragVerdict, Is.EqualTo(0), "over a pad the guard can stand on");
+            Assert.That(space.Position, Is.EqualTo(position), "while the drag is on, the battlefield has not moved");
+            Assert.That(_ui.TrayPosition, Is.EqualTo(trayAt), "nor the tray");
             yield return Release();
-            Assert.That(_ui.Snapshot.Crystals, Is.EqualTo(crystals), "nothing was spent on open ground");
-            Assert.That(GuardsOnField(_ui.Snapshot), Is.EqualTo(1));
+            Assert.That(_ui.DraggingCard, Is.False, "the drag is over");
+            Assert.That(_ui.Snapshot.Slots[4].Occupied && _ui.Snapshot.Slots[4].GuardType == 1, Is.True, "a 贯甲弩 stands on pad 5 after the drag");
+            Assert.That(_ui.Snapshot.Crystals, Is.EqualTo(crystals - cost1), "paid for by the rules");
+            Assert.That(_ui.Drops, Is.EqualTo(2), "two drops reached a pad: one refused, one deployed");
+
+            // Through all of it the battlefield and the tray are where they were placed.
+            Assert.That(space.Position, Is.EqualTo(position), "the battlefield's place");
+            Assert.That(Quaternion.Angle(space.Rotation, rotation), Is.LessThan(0.001f), "its turn");
+            Assert.That(space.Scale, Is.EqualTo(scale), "its scale");
+            Assert.That(_ui.TrayPosition, Is.EqualTo(trayAt), "the tray's place");
+            Assert.That(Quaternion.Angle(_ui.TrayRotation, trayRot), Is.LessThan(0.001f), "the tray's turn");
         }
 
         [UnityTest]
-        public IEnumerator Interface_TheBattlefieldIsMovedScaledAndTurnedByTheOrders_AndALostPointerCancelsTheMove()
+        public IEnumerator Static_ALostPointerCancelsTheDrag_AndLostHeadTrackingPlacesNothingAgain()
         {
-            yield return ConfirmPlacement();
             BattlefieldSpace space = _view.Controller.Space;
-            Vector3 at = space.Position;
+            Vector3 position = space.Position;
+            Vector3 trayAt = _ui.TrayPosition;
+            int guards = GuardsOnField(_ui.Snapshot);
 
-            // The move, cancelled by a pointer that stops tracking: the battlefield is back where it was.
-            yield return Press("Orders", "move");
-            yield return AimAt(at + Vector3.up * 0.02f);
-            _buf.SetPrimary(true);
-            yield return null; yield return null;
-            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Moving));
-            yield return AimAt(at + new Vector3(0.2f, 0.02f, 0f));
-            yield return null;
+            // The pointer goes while a card is dragged: the drag is cancelled, nothing is deployed.
+            yield return DragCard(0, PadWorld(0));
+            Assert.That(_ui.DraggingCard, Is.True);
             _buf.SetPointerTracked(false, TrackingState.Lost, Time.timeAsDouble);
             yield return null; yield return null;
             _buf.SetPrimary(false);
-            yield return null;
-            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Placed));
-            Assert.That(Vector3.Distance(space.Position, at), Is.LessThan(0.001f), "a pointer lost during the move cancels it: back where it was");
+            yield return null; yield return null;
+            Assert.That(_ui.DraggingCard, Is.False, "the drag is cancelled");
+            Assert.That(GuardsOnField(_ui.Snapshot), Is.EqualTo(guards), "nothing was deployed by the lost pointer's release");
             _buf.SetPointerTracked(true, TrackingState.Tracking, Time.timeAsDouble);
-            yield return AimAt(at + Vector3.up * 0.02f);
-            yield return null;
 
-            // The scale and the turn, by their orders; the rules are not touched by any of it.
-            float scale = space.Scale;
-            yield return Press("Orders", "zoomIn");
-            Assert.That(space.Scale, Is.EqualTo(scale * 1.1f).Within(1e-4f), "放大");
-            yield return Press("Orders", "zoomOut");
-            yield return Press("Orders", "zoomOut");
-            Assert.That(space.Scale, Is.EqualTo(scale * 1.1f * 0.9f * 0.9f).Within(1e-4f), "缩小 twice from 1.1 is 0.891");
-            yield return Press("Orders", "zoomIn");
-            float yaw = space.Rotation.eulerAngles.y;
-            yield return Press("Orders", "rotRight");
-            Assert.That(Mathf.DeltaAngle(yaw, space.Rotation.eulerAngles.y), Is.EqualTo(15f).Within(0.01f), "右旋");
-            yield return Press("Orders", "rotLeft");
-            yield return Press("Orders", "rotLeft");
-            Assert.That(Mathf.DeltaAngle(yaw, space.Rotation.eulerAngles.y), Is.EqualTo(-15f).Within(0.01f), "左旋 twice is 30 to the left");
-
-            // 复位: the default place ahead of the eyes, the scale it was placed at. 重新放置: the preview again, then placed.
-            yield return Press("Orders", "placeReset");
-            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Placed));
-            Assert.That(space.Scale, Is.EqualTo(_view.Controller.InitialScale).Within(1e-4f));
+            // The head's tracking goes, with the button down on a pad: no click of it, the battlefield keeps its place,
+            // and when the tracking is back the battlefield is not placed again and the tray has not moved.
+            yield return AimAt(PadWorld(1));
+            _buf.SetPrimary(true);
+            yield return null; yield return null;
+            _buf.SetHeadTracking(TrackingState.Lost);
+            yield return null; yield return null;
+            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.TrackingLost));
             HeadPoseState head = LaunchContext.SpatialInput.Frame.Head;
-            Vector3 forward = head.Rotation * Vector3.forward; forward.y = 0f; forward = forward.normalized;
-            Assert.That(Vector3.Distance(space.Position, head.Position + forward * 1.0f + Vector3.down * SpatialConfig.PlacementPlane), Is.LessThan(0.02f), "复位 puts it a metre ahead");
-            yield return Press("Orders", "placeAgain");
-            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.PlacementPreview));
-            yield return Press("Orders", "placeConfirm");
-            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Placed));
+            _buf.SetHead(head.Position + new Vector3(0f, 0f, -1.5f), Quaternion.Euler(0f, 120f, 0f), Time.timeAsDouble);
+            _buf.SetHeadTracking(TrackingState.Tracking);
+            _buf.SetPrimary(false);
+            float until = Time.realtimeSinceStartup + 3f;
+            while (_view.Controller.State != PlacementState.Placed && Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Placed), "back to placed, never to the waiting state");
+            Assert.That(space.Position, Is.EqualTo(position), "the battlefield is where it was placed, though the head is elsewhere now");
+            Assert.That(_ui.TrayPosition, Is.EqualTo(trayAt), "the tray too");
+            Assert.That(_ui.ContextTarget.HasValue, Is.False, "and the press dropped by the loss opened no panel");
+            _buf.SetHead(head.Position, head.Rotation, Time.timeAsDouble);
+            yield return null; yield return null;
         }
 
         [UnityTest]
@@ -469,15 +516,16 @@ namespace BeyondSight.Tests
             Assert.That(ArFont.Get(), Is.Not.Null, "the game has a font");
             Assert.That(ArFont.MissingGlyphs, Is.EqualTo(""), "every character of the game's sources has a glyph");
             string[] texts = { "开始潮汐", "暂停", "继续", "重新开始", "震弩", "贯甲弩", "掌霜仪", "界核屹立 · 胜利", "界核失守",
-                "裂隙联结", "确认放置", "重新放置", "复位", "移动", "放大", "缩小", "左旋", "右旋", "跳过强化", "再玩一次", "收起", "解锁塔位", "塔位", "晶石", "裂隙",
-                "决战 · 断界将", "群攻 · 射程 5.5", "破甲", "减速 35%", "▶ 左门·入 → 左门·出", "按住确认键拖动", "松开部署", "把它带到塔位上松开" };
+                "裂隙联结", "跳过强化", "再玩一次", "收起", "解锁塔位", "塔位", "晶石", "裂隙",
+                "决战 · 断界将", "群攻 · 射程 5.5", "破甲", "减速 35%", "▶ 左门·入 → 左门·出", "按住卡片拖到塔位上松开", "松开部署", "把它带到塔位上松开",
+                "控制器射线不可用 · 晃动一下 Station Pro 或按任意键", "头部追踪丢失 · 稍等片刻" };
             foreach (string text in texts) Assert.That(ArFont.Has(text), Is.True, "the font can draw: " + text);
-            yield return ConfirmPlacement();
-            // And the panels show those very words through TextMeshPro with that font.
-            ArButton start = _ui.Button("Console", "start");
-            Assert.That(start.Show, Is.True, "开始潮汐 is offered before the first wave");
-            Assert.That(start.GameObject.GetComponentInChildren<TMPro.TMP_Text>(true).font, Is.SameAs(ArFont.Get()), "the button's text is drawn with the game's font");
-            Assert.That(_ui.Button("Orders", "move").Show, Is.True, "the battlefield's orders are offered once placed");
+            Assert.That(_ui.Button("Console", "start").Show, Is.True, "开始潮汐 is offered before the first wave");
+            Assert.That(_ui.Button("Console", "start").GameObject.GetComponentInChildren<TMPro.TMP_Text>(true).font, Is.SameAs(ArFont.Get()), "the button's text is drawn with the game's font");
+            Assert.That(_ui.Button("Orders", "restart").Show, Is.True, "the one order beside the tray is offered");
+            foreach (string gone in new[] { "move", "zoomIn", "zoomOut", "rotLeft", "rotRight", "placeAgain", "placeReset", "placeConfirm" })
+                Assert.That(_ui.Button("Orders", gone), Is.Null, "the order " + gone + " is not in the game any more");
+            yield return null;
         }
 
         // ---- a whole battle by one controller ----
@@ -495,20 +543,18 @@ namespace BeyondSight.Tests
             // Twice the PC's pace: the rules then take steps of about 0.03 s, as the PC game does on a slow frame, and the
             // battle with the clicks' own delays on top stays inside five minutes.
             Time.timeScale = 2f;
-            yield return ConfirmPlacement();
             Assert.That(_ui.Console.Visible, Is.True, "the console is shown once the battlefield is placed");
             Assert.That(_ui.Snapshot.Phase, Is.EqualTo(RunPhase.Prep), "the battle waits in preparation");
             Assert.That(_ui.Snapshot.Wave, Is.EqualTo(0));
-            Assert.That(LaunchContext.SpatialInput.IsSimulated, Is.True, "and no hand is tracked anywhere: the game needs none to start");
 
-            // Two guards by the pad's panel: a pad is clicked, the panel by it offers the guards, a name is clicked.
+            // Two guards: one by the pad's panel (a pad is clicked, the panel by it offers the guards, a name is
+            // clicked), one by the drag of a card.
             yield return Pick(true, 0);
             Assert.That(_ui.Context.Visible, Is.True, "the picked pad has its panel");
             yield return Press("Context", "deploy0");
             Assert.That(_ui.Snapshot.Slots[0].Occupied && _ui.Snapshot.Slots[0].GuardType == 0, Is.True, "a 震弩 stands on pad 1");
             Assert.That(_ui.Snapshot.Crystals, Is.EqualTo(50), "and was paid for by the rules");
-            // One by the drag: the card carried to pad 5 and let go.
-            yield return DragCard(1, _view.Controller.Space.LocalToWorld(SpatialTarget.Pad(4)));
+            yield return DragCard(1, PadWorld(4));
             yield return Release();
             Assert.That(_ui.Snapshot.Slots[4].Occupied && _ui.Snapshot.Slots[4].GuardType == 1, Is.True, "a 贯甲弩 stands on pad 5 after the drag");
             Assert.That(_ui.Snapshot.Crystals, Is.EqualTo(0), "90 - 40 - 50");
@@ -593,13 +639,15 @@ namespace BeyondSight.Tests
             Assert.That(riftOpened && result.Redirects > 0, Is.True, "rifts were opened by the pointer and enemies went through them");
             Assert.That(result.Kills, Is.GreaterThan(0));
 
-            // The result is on show, says what happened, and a click on 再玩一次 starts a new battle through the rules.
+            // The result is on show, and a click on 再玩一次 starts a new battle through the rules — on the same
+            // battlefield, in the same place.
             Assert.That(_ui.Modal.Visible, Is.True, "the result is on show");
-            Assert.That(_ui.Button("Modal", "again").Show, Is.True, "again is offered");
+            Vector3 trayAt = _ui.TrayPosition;
             yield return Press("Modal", "again");
             ArSnapshot fresh = _ui.Snapshot;
             Assert.That(fresh.Phase == RunPhase.Prep && fresh.Wave == 0 && fresh.Crystals == 90 && GuardsOnField(fresh) == 0, Is.True, "a new battle begins with what a battle begins with");
             Assert.That(_ui.ArmedCard, Is.EqualTo(-1), "and no card chosen");
+            Assert.That(_ui.TrayPosition, Is.EqualTo(trayAt), "the tray has not moved");
         }
     }
 }

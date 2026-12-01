@@ -124,7 +124,10 @@ namespace BeyondSight.Tests
         }
     }
 
-    // ---- the pointer (AR03-H2, 2026-12-01) ----
+    // ---- the pointer (AR03-H2, 2026-12-01) and the battlefield placed once (AR03-H3, 2026-12-01) ----
+    // The controller's tests of AR03-H2 — the preview following the ray, the drag of the move order, the scale and turn
+    // orders — went with them: the user saw the battlefield swing with the Station on the device. What is said now is
+    // that nothing the pointer does moves the battlefield.
     // The tests that were here for the pinch — its two thresholds, a hand lost while pinching, the independence of two
     // hands — went with the hands: the Station Pro's controller is the pointer, and what it reports is a press, a hold
     // and a release. These say what the buffer does with them.
@@ -221,7 +224,7 @@ namespace BeyondSight.Tests
         public void SetUp()
         {
             _picked.Clear();   // NUnit keeps one fixture instance for all its tests: what an earlier test picked stays otherwise
-            var config = new SpatialConfig { InitialWidthMetres = 0.9f };
+            var config = new SpatialConfig { InitialWidthMetres = 0.9f, SteadySeconds = 0f };
             var space = new BattlefieldSpace(null).Install();
             _source = new SimulatedSpatialInputSource();
             _c = new SpatialBattlefieldController(space, config, _source);
@@ -229,8 +232,8 @@ namespace BeyondSight.Tests
             _t = 0.0;
             _source.Buffer.SetHead(Head, Quaternion.identity, _t);
             Aim(Head, new Vector3(0f, 1.5f, 1f));
-            Step(0.016);   // WaitingForTracking → PlacementPreview
-            Assert.That(_c.State, Is.EqualTo(PlacementState.PlacementPreview));
+            Step(0.016);   // WaitingForTracking → placed once
+            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed), "a tracked head gets the battlefield placed once, nothing to confirm");
         }
 
         [TearDown]
@@ -263,30 +266,44 @@ namespace BeyondSight.Tests
             Step(0.016);
         }
 
-        void Placed()
+        [Test]
+        public void TheBattlefieldIsPlacedOnce_BeforeTheEyes_AsWideAsConfigured()
         {
-            _c.Confirm();
-            Step(0.016);
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
+            Assert.That(BattlefieldSpace.LocalBounds.size.x * _c.Space.Scale, Is.EqualTo(0.9f).Within(0.001f), "placed at the configured width");
+            Assert.That(_c.AnchorDistance, Is.InRange(0.9f, 2.6f));
+            Assert.That(_c.AnchorPosition.y, Is.EqualTo(Head.y - 0.35f).Within(0.001f), "on the plane below the eyes");
+            Assert.That(Vector3.Dot(_c.AnchorRotation * Vector3.forward, Vector3.forward), Is.GreaterThan(0.99f), "its +z away from where the head looks");
+            // The width fills no more than the configured share of the device's field of view at the nearest edge.
+            Bounds b = BattlefieldSpace.LocalBounds;
+            float nearEdge = (b.center.z - b.extents.z) * _c.InitialScale;
+            float angle = Mathf.Atan2(0.45f, _c.AnchorDistance + nearEdge) * Mathf.Rad2Deg;
+            Assert.That(2f * angle, Is.LessThanOrEqualTo(0.86f * 44f), "the battlefield's width at its nearest edge, in degrees");
         }
 
         [Test]
-        public void ThePreviewFollowsTheRay_AndIsConfirmedByTheOrder()
+        public void ThePointerMoves_TheBattlefieldDoesNot()
         {
-            Assert.That(BattlefieldSpace.LocalBounds.size.x * _c.Space.Scale, Is.EqualTo(0.9f).Within(0.001f), "placed at the configured width");
-            Vector3 before = _c.Space.Position;
-            Aim(Head, new Vector3(0.4f, 1.15f, 0.9f));   // where the ray meets the plane, a little to the right
-            Step(0.016);
-            Assert.That(Vector3.Distance(_c.Space.Position, before), Is.GreaterThan(0.05f), "the preview moved to where the ray meets the plane");
-            Assert.That(_c.State, Is.EqualTo(PlacementState.PlacementPreview), "a ray alone places nothing");
-            _c.Confirm();
+            Vector3 position = _c.Space.Position; Quaternion rotation = _c.Space.Rotation; float scale = _c.Space.Scale;
+            Vector3 anchor = _c.AnchorPosition;
+            // The Station turned every way, the ray swept from the floor to the ceiling and round about.
+            for (int i = 0; i < 120; i++)
+            {
+                float a = i * 0.37f, e = Mathf.Sin(i * 0.61f) * 1.2f;
+                Vector3 dir = new Vector3(Mathf.Sin(a) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Cos(a) * Mathf.Cos(e));
+                _source.Buffer.SetRay(new Pose(Head + Vector3.down * 0.3f, Quaternion.LookRotation(dir)), true, _t);
+                if (i % 3 == 0) Press(true); else if (i % 3 == 1) Press(false);
+                Step(0.016);
+            }
+            Assert.That(_c.Space.Position, Is.EqualTo(position), "the place is the one it was placed at");
+            Assert.That(Quaternion.Angle(_c.Space.Rotation, rotation), Is.LessThan(0.001f), "the turn too");
+            Assert.That(_c.Space.Scale, Is.EqualTo(scale), "the scale too");
+            Assert.That(_c.AnchorPosition, Is.EqualTo(anchor));
             Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
         }
 
         [Test]
         public void AClickIsAPressAndAReleaseOnOnePad_HeldAsLongAsItLikes_AndItClicksOnce()
         {
-            Placed();
             Aim(Head, World(new SpatialTarget { IsPad = true, Index = 0 }));
             Step(0.016);
             Assert.That(_c.Hover.HasValue && _c.Hover.Value.IsPad && _c.Hover.Value.Index == 0, Is.True, "the ray is on pad 0");
@@ -306,7 +323,6 @@ namespace BeyondSight.Tests
         [Test]
         public void AReleaseSomewhereElseIsNoClick()
         {
-            Placed();
             Aim(Head, World(new SpatialTarget { IsPad = true, Index = 0 }));
             Press(true);
             Step(0.016);
@@ -318,81 +334,59 @@ namespace BeyondSight.Tests
         }
 
         [Test]
-        public void TheOrders_DragTheBattlefieldAlongItsPlane_ScaleItAndTurnIt()
+        public void TrackingLostAndBack_NothingIsPlacedAgain_NothingClicks_NothingMoves()
         {
-            Placed();
             Vector3 at = _c.Space.Position;
-            Assert.That(_c.MoveMode, Is.False);
-            _c.SetMoveMode(true);
-            Assert.That(_c.MoveMode, Is.True);
-            Aim(Head, at);
+            Aim(Head, World(new SpatialTarget { IsPad = true, Index = 0 }));
             Press(true);
             Step(0.016);
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Moving), "a press on the battlefield in move mode drags it");
-            Vector3 basePos = _c.Space.Position;
-            Aim(Head, at + new Vector3(0.3f, 0f, -0.2f));   // the ray's point on the plane moves
+            // The pointer is lost while the button is down: no click comes of it.
+            _source.Buffer.SetPointerTracked(false, TrackingState.Lost, _t);
             Step(0.016);
-            Assert.That(Vector3.Distance(_c.Space.Position, basePos), Is.GreaterThan(0.2f), "the battlefield follows the ray's point on its plane");
-            Assert.That(_c.Space.Position.y, Is.EqualTo(basePos.y).Within(0.001f), "and stays on its plane");
+            _source.Buffer.SetPointerTracked(true, TrackingState.Tracking, _t);
+            Aim(Head, World(new SpatialTarget { IsPad = true, Index = 0 }));
             Press(false);
             Step(0.016);
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed), "let go: it stays where the drag brought it");
-            Vector3 moved = _c.Space.Position;
+            Assert.That(_picked, Is.Empty, "a press that was lost with the pointer is no click");
 
-            float scale = _c.Space.Scale;
-            _c.ScaleBy(_c.ScaleStep);
-            Assert.That(_c.Space.Scale, Is.EqualTo(scale * 1.1f).Within(0.0001f), "放大: a tenth more");
-            Assert.That(_c.Space.Position, Is.EqualTo(moved), "place kept");
-            _c.ScaleBy(-100f);
-            Assert.That(_c.Space.Scale, Is.EqualTo(Mathf.Max(0.02f, _c.InitialScale * 0.6f)).Within(0.001f), "not below the lowest scale (the safety limit of 2 cm stands above six tenths)");
-            _c.ScaleBy(100f);
-            Assert.That(_c.Space.Scale, Is.EqualTo(_c.InitialScale * 2.0f).Within(0.001f), "not above the highest");
-            _c.ResetScale();
-
-            float yaw = _c.Space.Rotation.eulerAngles.y;
-            _c.RotateBy(_c.RotateStep);
-            float turned = Mathf.Repeat(_c.Space.Rotation.eulerAngles.y - yaw + 180f, 360f) - 180f;
-            Assert.That(turned, Is.EqualTo(15f).Within(0.01f), "右旋: a step to the right about the vertical");
-            Assert.That(_c.Space.Position, Is.EqualTo(moved), "place kept");
+            // The head's tracking goes: the battlefield keeps its place; back, it is placed no second time.
+            Press(true);
+            Step(0.016);
+            _source.Buffer.SetHeadTracking(TrackingState.Lost);
+            Step(0.016);
+            Assert.That(_c.State, Is.EqualTo(PlacementState.TrackingLost));
+            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "the battlefield stays where it was");
+            // The head is elsewhere when the tracking comes back: still nothing moves.
+            _source.Buffer.SetHead(Head + new Vector3(0f, 0f, 2f), Quaternion.Euler(0f, 90f, 0f), _t);
+            _source.Buffer.SetHeadTracking(TrackingState.Tracking);
+            Step(0.016);
+            Assert.That(_c.State, Is.EqualTo(PlacementState.Recovery));
+            Step(0.016);
+            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed), "back to placed, never to the waiting state");
+            Press(false);
+            for (int i = 0; i < 5; i++) Step(0.016);
+            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "and still where it was");
+            Assert.That(_picked, Is.Empty, "a press dropped by the loss of the head's tracking is no click");
         }
 
         [Test]
-        public void ADragCancelledByTheBackKey_OrByAPointerLost_PutsTheBattlefieldBack()
+        public void ReanchorIsOneExplicitCall_FromTheHeadNotFromTheRay()
         {
-            Placed();
             Vector3 at = _c.Space.Position;
-            _c.SetMoveMode(true);
-            Aim(Head, at);
-            Press(true);
+            Vector3 elsewhere = new Vector3(1f, 1.5f, -1f);
+            _source.Buffer.SetHead(elsewhere, Quaternion.Euler(0f, 180f, 0f), _t);
+            Aim(Head, new Vector3(5f, 1.5f, 5f));   // the ray points somewhere else altogether
             Step(0.016);
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Moving));
-            Aim(Head, at + new Vector3(0.25f, 0f, 0f));
-            Step(0.016);
-            _source.Buffer.SetCancel();
-            Step(0.016);
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
-            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "the back key: back where the drag began");
-
-            Press(false);
-            Step(0.016);
-            Aim(Head, at);
-            Press(true);
-            Step(0.016);
-            Aim(Head, at + new Vector3(-0.25f, 0f, 0f));
-            Step(0.016);
-            _source.Buffer.SetPointerTracked(false, TrackingState.Lost, _t);
-            Step(0.016);
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
-            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "the pointer lost: the drag is cancelled, nothing drifts");
-            _source.Buffer.SetPointerTracked(true, TrackingState.Tracking, _t);
-            _source.Buffer.SetRay(new Pose(Head, Quaternion.LookRotation(Vector3.forward)), true, _t);
-            Step(0.016);
+            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "the head moving places nothing again");
+            _c.Reanchor();
+            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.GreaterThan(1f), "one call: a new place");
+            Assert.That(Vector3.Dot((_c.Space.Position - new Vector3(elsewhere.x, _c.Space.Position.y, elsewhere.z)).normalized, Vector3.back), Is.GreaterThan(0.99f),
+                "before the eyes where the head is now, the way it looks");
         }
 
         [Test]
         public void NoRay_NoHit_NoOldHit()
         {
-            Placed();
             Aim(Head, World(new SpatialTarget { IsPad = true, Index = 2 }));
             Step(0.016);
             Assert.That(_c.Hover.HasValue, Is.True);
@@ -402,43 +396,8 @@ namespace BeyondSight.Tests
         }
 
         [Test]
-        public void HeadTrackingLost_StopsEverything_AndComesBackWhereItWas()
+        public void HoveredByTheRulesIndex()
         {
-            Placed();
-            Vector3 at = _c.Space.Position;
-            _source.Buffer.SetHeadTracking(TrackingState.Lost);
-            Step(0.016);
-            Assert.That(_c.State, Is.EqualTo(PlacementState.TrackingLost));
-            _source.Buffer.SetHeadTracking(TrackingState.Tracking);
-            Step(0.016);
-            Step(0.016);
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed));
-            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "nothing moved");
-        }
-
-        [Test]
-        public void Orders_ReplaceAndReset()
-        {
-            Placed();
-            Vector3 at = _c.Space.Position;
-            _c.ScaleBy(0.5f);
-            _c.Replace();
-            Assert.That(_c.State, Is.EqualTo(PlacementState.PlacementPreview), "重新放置: the preview again");
-            Assert.That(Vector3.Distance(_c.Space.Position, at), Is.LessThan(0.0001f), "from where it was");
-            _c.Reset();
-            Assert.That(_c.State, Is.EqualTo(PlacementState.Placed), "复位: placed at once");
-            Assert.That(_c.Space.Scale, Is.EqualTo(_c.InitialScale).Within(0.0001f), "at the scale it was first placed at");
-            // A metre ahead of the eyes on their plane: the default place.
-            Assert.That(Vector3.Distance(_c.Space.Position, new Vector3(Head.x, Head.y - 0.35f, Head.z + 1f)), Is.LessThan(0.01f));
-        }
-
-        [Test]
-        public void AfterATransform_APadAndAGateAreHoveredByTheirRulesIndex()
-        {
-            Placed();
-            _c.ScaleBy(0.4f);
-            _c.RotateBy(37f);
-            _c.Space.Set(_c.Space.Position + new Vector3(0.3f, 0f, -0.4f), _c.Space.Rotation, _c.Space.Scale);
             for (int i = 0; i < SpatialTarget.PadCount; i++)
             {
                 SpatialTarget pad = new SpatialTarget { IsPad = true, Index = i };
