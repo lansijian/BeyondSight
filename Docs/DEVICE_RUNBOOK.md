@@ -10,26 +10,23 @@ No device and no SDK is needed; the PC game has no Rokid package.
 
 **The spatial simulator.** In the Editor (Unity 2022.3.62f3c1, project folder `UnityProject`) open
 `Assets/_Game/Scenes/XRSimulation.unity` and press **Play**. The scene's one object starts
-`SpatialSimulator` (Editor and development builds only): a head camera and two made-up hands that write
-the same `ISpatialInputSource` the Rokid source writes. The game is then started the way the Rokid boot
-starts it — the camera under `LaunchContext.RigPlacement`, the battlefield placed by
-`SpatialBattlefieldController` — so the simulator drives the one production path. The overlay at the top
-left says `SPATIAL SIMULATOR - SIMULATED, not a device`.
+`SpatialSimulator` (Editor and development builds only): a head camera and the mouse as THE pointer — the
+Station Pro's controller on a device — that write the same `ISpatialInputSource` the Rokid source writes.
+The game is then started the way the Rokid boot starts it — the camera under `LaunchContext.RigPlacement`,
+the battlefield placed by `SpatialBattlefieldController` — so the simulator drives the one production
+path. There are no hands in the simulator since AR03-H2 (2026-12-01). The overlay at the top left says
+what the controller sees (`Placed | scale … | pointer tracked ray held | hover …`).
 
-| Key | What it does |
+| Input | What it does |
 |---|---|
-| **F1 / F2 / F3 / F4** | what the mouse moves: left hand / right hand / both hands / head only |
-| mouse | moves the selection in the view plane, at the hands' depth |
-| hold **Left Shift** | pinch (in "both", both hands pinch); keep it held about half a second to confirm a button or a pad |
-| **[** and **]** | hands nearer / farther |
-| **T** / **Y** (both) | hands closer / farther apart — the battlefield scales |
-| **G** / **H** (both) | turn the line between the hands — the battlefield turns about the vertical |
-| **W A S D** or arrows, **Q** / **E** | move the head; down / up |
+| mouse | the ray: where it points |
+| **left mouse button** | the primary button: press, hold, release — a click on a button or a pad; held and moved, a drag of a guard card or of the battlefield (after 移动) |
+| **right mouse button** (a click) or **Esc** | cancel: lets go one thing at a time |
 | hold the **right mouse button** and move | look around |
-| **F5** / **F6** | left hand lost / right hand lost |
-| **F7** or **F9** | all lost (head too); **F8** or **F10**: back |
+| **W A S D** or arrows, **Q** / **E** | move the head; down / up |
+| **F5** | the pointer lost; **F7** or **F9**: all lost (head too); **F8** or **F10**: back |
 | **F12** | place the battlefield again (it follows the ray until confirmed) |
-| **Tab** | confirm the placement (a pinch with the ray on the panel's button does the same) |
+| **Tab** | confirm the placement (a click on the panel's 确认放置 does the same) |
 
 What is visible: spheres for thumb tip, index tip and pinch point of each hand, the rays, the extent of the
 battlefield, a marker on every pad and rift gate (gold under the ray, orange when picked), and — since AR03 —
@@ -202,6 +199,14 @@ and exits — it never waits or scans again.
 - **The SDK's define** `USE_ROKID_OPENXR` is set by `XRStageSetup.Configure` for Android. Without it every native call
   of the SDK looks for `GfxPluginRokidXRLoader` and throws — about four thousand log lines a second (AR_STATUS, the
   device session).
+- **The Station Pro's controller** (AR03-H2) is read through the SDK's own 3DoF module, `ThreeDofEventInput`
+  (`RokidSpatialInputSource.cs`): its interactor draws the official ray and cursor, `GetRayPose().RayPose` is the ray,
+  its `ThreeDofSelector` the confirm key, `RKNativeInput` the back key and the directions. The module is started in
+  `BeyondSightXrBoot.Start`, after a bare `EventSystem` (the SDK's `ActiveModule` writes `EventSystem.current`).
+  The keys a Station reports are read, not guessed: `adb -s <serial> shell getevent -l /dev/input/event2` while the
+  user presses (on 2026-12-01: the confirm key `KEY_SELECT`, the back key `KEY_BACK`, the directions `KEY_UP` /
+  `KEY_DOWN`), and in the app the `[CTRL] key …` lines of the first 90 s (`WatchKeys`). A long `adb shell getevent`
+  capture dies with exit 255 after some minutes: read what it wrote.
 
 ## 5. Device preparation — NOT TESTED
 

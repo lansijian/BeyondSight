@@ -87,7 +87,7 @@ switch ($Action) {
       Adb logcat -d -b main -b system -b crash -v threadtime -t $LogcatLines | Out-File -LiteralPath $LogcatFile -Encoding utf8
       "logcat: $LogcatFile ($Package is not running: the last $LogcatLines lines of every process)"
     }
-    Get-Content -LiteralPath $LogcatFile | Select-String -Pattern '\[XR\]|\[HOST\]|\[CAMERA\]|\[SPATIAL\]|\[WORLD\]|\[AR\]|\[BATTLE\] cmd|FATAL|AndroidRuntime|E Unity' | Select-Object -First 40 | ForEach-Object { '  ' + $_.Line.Substring(0, [Math]::Min(200, $_.Line.Length)) }
+    Get-Content -LiteralPath $LogcatFile | Select-String -Pattern '\[XR\]|\[CTRL\]|\[HOST\]|\[CAMERA\]|\[SPATIAL\]|\[WORLD\]|\[AR\]|\[BATTLE\] cmd|FATAL|AndroidRuntime|E Unity' | Select-Object -First 40 | ForEach-Object { '  ' + $_.Line.Substring(0, [Math]::Min(200, $_.Line.Length)) }
   }
 }
 exit 0
