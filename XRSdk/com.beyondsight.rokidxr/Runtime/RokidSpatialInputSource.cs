@@ -142,9 +142,11 @@ namespace BeyondSight.XR
                 r.enabled = false;
                 n++;
                 if (!_sdkRayLogged && n <= 8)
-                    text.Append("
-  [XR] controller: SDK renderer " + r.gameObject.name + " was enabled " + r.gameObject.activeInHierarchy + " layer " + r.gameObject.layer +
+                {
+                    text.AppendLine();
+                    text.Append("  [XR] controller: SDK renderer " + r.gameObject.name + " was enabled " + r.gameObject.activeInHierarchy + " layer " + r.gameObject.layer +
                                 " material " + (r.sharedMaterial != null ? r.sharedMaterial.name + "/" + r.sharedMaterial.shader.name : "none") + (r is LineRenderer l ? " width " + l.startWidth.ToString("0.000") : ""));
+                }
             }
             if (!_sdkRayLogged)
             {
