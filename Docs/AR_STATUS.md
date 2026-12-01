@@ -1,25 +1,49 @@
 # AR status
 
-**Current phase: AR03-H2 — the Station Pro's controller instead of the hands (2026-12-01, night).** The user saw the
-battlefield through the glasses with version 5 and the hand tracking was of no use; by the user's decision the device
-build has **no hands any more**: the Station Pro's 3DoF controller ray is THE pointer, used the way a mouse is — a
-press and a release on a button is a click, a guard card pressed and carried off is dragged, the battlefield has its
-orders (move by dragging, scale, turn, place again, reset). The whole battle is played by one pointer in the
-simulator (PlayMode); version 6 of the APK carries it. What a Station and the glasses make of it — the ray, the
-keys, the frames — is to be read on the device and confirmed by the user: **CONTROLLER VERIFIED and DEVICE VERIFIED
-are not claimed.** AR04 has not been started.
+**Current phase: AR03-H3 — the battlefield fixed, the game's own ray (2026-12-01, late night).** With version 6 on the
+device the user saw the battlefield and the whole interface swing with the Station in the hand, never saw a ray, and
+could not click *确认放置*. Three causes, three changes on `fix/ar03-static-battlefield`: the battlefield is placed
+**once** (from the head's steady pose, the bounds and the device's field of view) and nothing moves it after — not the
+ray, not the head, not the tracking coming back, not a new battle; the tray and the one order beside it are put once
+with it and their place, turn and scale are never written again; the ray is the **game's own** (a cyan line and a
+cursor, made on a device as in the simulator, never asleep, never hidden over a panel, drawn from the same pointer
+frame the hits are made with), and the SDK interactor's own visuals are switched off. Version 7 carries it. What a
+Station and the glasses make of it is to be read on the device and confirmed by the user: **DEVICE VERIFIED is not
+claimed.** AR04 has not been started.
 
 | | |
 |---|---|
-| Branch | `fix/ar03-controller-only` (from `fix/ar03-device-bootstrap` `914b06d`), which is from `feature/ar03-device-candidate`, from `feature/ar02-spatial`. Not merged |
-| Compare with main | https://github.com/lansijian/BeyondSight/compare/main...fix/ar03-controller-only (no pull request was made: this machine has no token for the GitHub API) |
-| Commits of the phase | `a792c9d…` the controller is the pointer: the input contract, the SDK's 3DoF module as the device source, the interface's click and drag, the battlefield's orders, the simulator's mouse, the AR performance switches, version 6; `bffba9d…` the SDK's module manager is given the 3DoF flags before its Start, and the module asks to be active until the manager has heard it (version 6 is built from it); the documents follow |
-| Before it | `34b00cf…` and `f2eaf57…` the bootstrap fixes of the first device session (`fix/ar03-device-bootstrap`), `914b06d…` its documents |
+| Branch | `fix/ar03-static-battlefield` (from `fix/ar03-controller-only` `72cdfcd`). Not merged |
+| Compare with main | https://github.com/lansijian/BeyondSight/compare/main...fix/ar03-static-battlefield (no pull request was made: this machine has no token for the GitHub API) |
+| Commits of the phase | `d0ab301…` the battlefield placed once and never moved; the tray fixed with it; the game's own ray; the tests; `267cb6c…` a string literal repaired in the device source — version 7 is built from it; the documents follow |
 | Workspace | `E:\Rokid2027\界隙\BeyondSight-Development` (the only one for the main line); the XR build is made in `E:\Rokid2027\BeyondSight-XRBuild\<commit>` |
-| Delivery | `E:\Rokid2027\BeyondSight-DeviceTest\` — `01_APK\v6_controller-test\BeyondSight-DeviceTest-v6.apk` is the one to test (v5 and v3 stay for comparison); the tools, the listing's texts, the guide and the form for the controller, `READ_ME_FIRST.md`, `BUILD_INFO.txt`; the logs of the device sessions under `05_device_logs\` |
+| Delivery | `E:\Rokid2027\BeyondSight-DeviceTest\` — `01_APK\v7_static-pointer-test\BeyondSight-DeviceTest-v7.apk` is the one to test (v6, v5 and v3 stay for comparison); the tools, the texts, the guide and the form; the logs of the device sessions under `05_device_logs\` (`H3` for this one) |
 | Date | 2026-12-01 |
 
+## AR03-H3 — the battlefield fixed and the game's own ray (2026-12-01, late night)
+
+What the device said of version 6 (the user, with the glasses on): turning the Station moved the whole interface; no
+ray was visible; *确认放置* could not be clicked — so the battlefield, which followed the ray until confirmed,
+never stopped moving. What the log said: the module active, the ray valid, the confirm key `JoystickButton0` nine
+times, and no click — nothing to click on was reachable without a ray.
+
+| Item | Status |
+|---|---|
+| **The battlefield placed once** (`SpatialBattlefieldController`): `WaitingForTracking` until the head has been tracked steadily for 0.4 s, then `PlaceOnce` — the origin on a plane 35 cm below the eyes, `+z` away from where the head looks, 0.9 m wide, far enough that the width fills no more than 85 % of the device's horizontal field of view at the nearest edge of the ground (the Rokid Max Pro's 50° diagonal taken as 44° across; not measured), never nearer than 0.9 m nor farther than 2.6 m — and `Placed` at once: no preview, no order to confirm, the whole interface shown. After that nothing writes the space: not the ray (the preview that followed it is deleted), not the head, not a tracking loss and recovery (`TrackingLost → Recovery → Placed`, the place kept), not 再玩一次. The orders 移动 / 放大 / 缩小 / 左旋 / 右旋 / 重新放置 / 复位 and their keys are gone from the game (the simulator's F12 and Tab with them); `Reanchor()` is one explicit call that places it anew from where the head is — nothing in the interface calls it | SIM VERIFIED — EditMode: placed once before the eyes as configured; 120 ray directions with the button down and up move nothing; tracking lost and back places nothing again; PlayMode `Static_TheStationTurnsAndTheHeadMoves_…` |
+| **The panels fixed** (`ArBattleInterface`): when the battlefield is placed the tray goes once before the near edge of its ground (a hand's width in front of it, 3 cm above its plane, leaning 40° towards where the head was) and the one order beside it (重新开始) up and to the left; `PlacePanels` writes these values every frame from what was set then — never from where the head or the pointer is now — and the pad's, the rift's and the modal panels are turned to the head's pose of the placement or of the opening. The head-following tray of AR03 (`_trayFollowing`, the lerp) is deleted | SIM VERIFIED — the tray's place, turn and scale are the same after a sweep of the ray and a walk of the head; the tray is 0.35–1.5 m before the eyes it was placed for |
+| **The game's own ray** (`SpatialBattlefieldView`): a `LineRenderer` and a sphere cursor under the application root (the scene, unit scale), made whenever there is a graphics device — on a device as in the simulator, `IsSimulated` is not asked; 4 mm wide and 10–16 mm across in real metres, set every frame as real metres ÷ the battlefield's scale so that the inverse transform of the rig does not shrink them; cyan, the cursor gold on a hit. It ends where the hits are: a panel's surface (`UnderRayDistance`), a pad or a gate (`HoverDistance`), else 2.5 m of air. It does not sleep and it is not hidden over a panel; it is hidden only when the pointer gives no ray or the head is not tracked, and then the tray's line says *控制器射线不可用 · 晃动一下 Station Pro 或按任意键*. The SDK's interactor keeps giving the pose; its own renderers are disabled (`HideSdkRay`, again whenever the module wakes them) and what was found there is logged once | SIM VERIFIED for the end of the ray (`Static_TheRayEndsWhereTheHitsAre`: on the button, on the pad by the controller's own distance, 2.5 m of air, nowhere when the pointer is lost); **seen on the device: NOT VERIFIED** |
+| **One ray, one frame**: the order of a frame is the controller's hover (this frame's ray) → the interface (reads the ray, the button; decides whether a panel is nearer than the pad by this frame's hover, not the last frame's) → the controller's step (the click by that decision) → the drag's hologram → the ray drawn from the same `PointerState`. The button's edges are read once a frame (`_edgesFrame`) | SIM VERIFIED (the PlayMode suite) |
+| **Mouse semantics**: down records the target, up clicks it if the ray is still on it — one press one order; a card pressed and carried off is dragged (the hologram, the disc and the range follow; only they move), released on a pad it deploys or the rules refuse it and nothing is spent; the cancel key lets go one thing at a time; a pointer lost cancels a drag and a press. Way A (click the card, click the pad) and way B (drag) both deploy. State changes are logged, not frames: `[AR] battlefield placed once`, `[AR] tray fixed at`, `[AR] pointer lost/back`, `[AR] primary down on`, `[AR] click Console/start`, `[AR] drag card n begins / released on pad k verdict v -> deployed`, `[AR] cancel key` | SIM VERIFIED — PlayMode `Static_AGUardIsDeployedByClickAndByDrag_…`, `Static_ALostPointerCancelsTheDrag_…`, `Interface_AClickPressesOnce…` |
+| A whole battle by one controller, from the placement by itself to the result and 再玩一次 on the same tray | SIM VERIFIED — `Interface_AWholeBattleIsPlayedByOneController_…` (the outcome is in the test's log line) |
+| PC regression of the branch: EditMode 156 of 156; PlayMode 10 of 10 (the screenshot test explicit and skipped); PC Player `Builds\PC\AR03H3` (`267cb6c`, the game's code; two documents and the three materials the PlayMode run touches were uncommitted in the tree); the scripted standard battle at the PC's pace: Victory, `loghash=aa7b506143cf` — the Q197 baseline, the rules unchanged | EDITOR VERIFIED (tests) and a Player run |
+| Staged XR build from `267cb6c…`: `0.3.4-static-pointer-test`, versionCode 7, 87,073,275 bytes, sha256 `2724f573b96694326bdc3b543a88f96f58bad4b75fbbbe9ca8dcc84cc2eed31d`; the same package, libraries and debug certificate; everything v6 kept (the define, the always included Unlit, the hand features off, the AR performance switches). A first attempt from `d0ab301` failed at the staged compile (a string literal broken across lines in the device source) and made no APK | APK BUILT — `E:\Rokid2027\BeyondSight-XRBuild·cb6cc2c6a\Builds\Android\device-test\BeyondSight.apk`, and a copy in the delivery folder; installed by `adb install -r` on the Station Pro. **Its log on the device (23:47, the glasses not attached): RUNTIME VERIFIED** — the boot as before, no exception, `[AR] the game's own ray made (line + cursor, Universal Render Pipeline/Unlit) under AppRoot`, `[XR] controller: the SDK interactor ThreeDofRayInteractor active True, 3 renderers switched off` (`RayVisual` with `Rokid/RayMaskShader`, the cursors with `HandCursor` materials — the likely reason the SDK's ray was never seen; not proven on a picture), `[XR] controller active | ray valid`, `[AR] pointer lost (head False …) | head tracking lost` (no glasses: the battlefield waits for the head, as it is made to), no `GL_INVALID_OPERATION`. **With the glasses on: NOT TESTED** — the eight points of the acceptance are the user's |
+
 ## AR03-H2 — the controller instead of the hands (2026-12-01, night)
+
+*History: AR03-H2 as it stood before the battlefield was fixed (the late night of 2026-12-01). Its rows about the
+preview, the move order, the scale and turn orders, the tray that followed the head and the SDK's ray are history —
+AR03-H3 above replaced them. The input contract, the SDK's 3DoF module as the device source, the keys read on the
+device and the first build's log still stand.*
 
 What the device said before the work (the user's run of version 5 with the glasses on, 21:37): the glasses are read as
 `Rokid Max Pro`, head tracking works (no failed head pose), the runtime lists a `gamepad` device besides the hands —
@@ -104,11 +128,10 @@ fixed and tested.
 
 ## Blockers
 
-1. **The controller of the Station Pro is verified by the log only as far as its key and its ray.** Version 6 on the
-   device: the SDK's 3DoF module is active, its ray valid, the confirm key arrives as `JoystickButton0` and wakes
-   the ray. Not yet known, because the runs read were without the glasses on: whether the official ray is seen and
-   follows the Station, whether a click reaches a button, the back key and the directions, the frames a second with
-   the glasses on (version 5 drew 16–17). The user's run with the glasses on is the next thing.
+1. **Version 7 is not verified on the device.** It is the first build with the battlefield placed once, the fixed
+   tray and the game's own ray; whether the ray is seen, whether the tray stands where the eyes find it, whether a
+   click reaches a button — all of it is to be read in the device's log (`[AR] …`) and confirmed by the user with
+   the glasses on. The confirm key (`JoystickButton0`) and the SDK's module were verified by the log of version 6.
 2. **The official Emulator was not obtained** and the official rig's input modules throw on entering play
    mode in the Editor (matrix, section 10).
 3. **The APK is signed with a debug certificate** (versions 3 to 6 with the same one, so `adb install -r` replaces
@@ -117,8 +140,8 @@ fixed and tested.
 
 ## Known limits
 
-- **The battle by the scripted plan ends in a defeat by 断界将 when it is played by the test's pointer** (above; and by
-  the test's hands before). Whether a person playing at the device's pace, rebuilding guards during the Boss and
+- **The battle by the scripted plan ends in a defeat by 断界将 when it is played by the test's pointer** (every build
+  since AR03; and by the test's hands before). Whether a person playing at the device's pace, rebuilding guards during the Boss and
   choosing cards with more thought, wins is not known: it is the first thing for the device test.
 - The PC game is unchanged in behaviour and in its manifest (no XR package; Input System 1.7.0 kept; the
   TextMeshPro package it already had is now used); its screen interface, its shadows and its post-processing are
@@ -127,9 +150,14 @@ fixed and tested.
   Rokid Max Pro is narrower: the tray sits 30° under the horizon before the eyes, the panels by a pad or a
   gate keep their size in the view; whether all of it is in view and comfortable on the device is not judged. The
   ray of a Station starts under the view (the SDK's `ThreeDofRayPose`), where the simulator's starts at the eyes.
-- The SDK's 3DoF ray is drawn by its interactor on a device only; the simulator draws one line of the game's own, and
-  no line at all in a batch run without a graphics device (a line renderer drawn by the null device crashes Unity).
-- The SDK's 3DoF module puts its ray to sleep after about ten seconds without a move; any key wakes it.
+- The ray is the game's own since AR03-H3; the SDK interactor's visuals are switched off. Nothing is drawn in a
+  batch run without a graphics device (a line renderer drawn by the null device crashes Unity): there the end of the
+  ray is computed, not drawn, and the test says so.
+- The SDK's 3DoF module puts its own ray to sleep after about ten seconds without a move; the pose is read all the
+  same, so the game's ray does not sleep.
+- The battlefield's place is made from the Rokid Max Pro's field of view as 44° across (50° diagonal by the
+  specification): whether the battlefield and the tray stand well for the user's eyes is for the device test.
+- The battlefield cannot be placed again from the interface in this build (`Reanchor()` has no button).
 - Not made: taking over a guard (the rules have no command for it: AR04), plane detection and anchors, a guard's
   range drawn round a placed guard (it is drawn while a card is dragged), the settings of the PC game (display,
   sound, keys) in the room; of the mobile points, the realtime reflection probe is still rendered once and stays,
@@ -142,6 +170,7 @@ fixed and tested.
 
 ## Next single task
 
-The user's device test of version 6 with the controller (`E:\Rokid2027\BeyondSight-DeviceTest\READ_ME_FIRST.md`,
-the guide and the form in `04_测试说明`; the first things to look at: whether the SDK's ray shows and follows the
-Station, and whether a click on a button reaches it); what it finds decides AR04.
+The user's device test of version 7 (`E:\Rokid2027\BeyondSight-DeviceTest\READ_ME_FIRST.md`, the guide and the form
+in `04_测试说明`): the battlefield seen at once without a click, still while the Station turns; the ray seen and
+following; a card clicked, a pad clicked, a drag, a wave started. What it finds decides the next step; AR04 is not
+started.

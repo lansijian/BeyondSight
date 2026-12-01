@@ -14,8 +14,10 @@ No device and no SDK is needed; the PC game has no Rokid package.
 Station Pro's controller on a device — that write the same `ISpatialInputSource` the Rokid source writes.
 The game is then started the way the Rokid boot starts it — the camera under `LaunchContext.RigPlacement`,
 the battlefield placed by `SpatialBattlefieldController` — so the simulator drives the one production
-path. There are no hands in the simulator since AR03-H2 (2026-12-01). The overlay at the top left says
-what the controller sees (`Placed | scale … | pointer tracked ray held | hover …`).
+path. There are no hands in the simulator since AR03-H2 (2026-12-01), and since AR03-H3 the battlefield is
+placed once, by itself, when the head's tracking has been steady for 0.4 s — there is nothing to confirm and no
+order that moves it. The overlay at the top left says what the controller and the ray see
+(`Placed | scale … | anchor … | pointer tracked ray held | hover … | ray -> button start 1.02 m | tray fixed`).
 
 | Input | What it does |
 |---|---|
@@ -25,8 +27,6 @@ what the controller sees (`Placed | scale … | pointer tracked ray held | hover
 | hold the **right mouse button** and move | look around |
 | **W A S D** or arrows, **Q** / **E** | move the head; down / up |
 | **F5** | the pointer lost; **F7** or **F9**: all lost (head too); **F8** or **F10**: back |
-| **F12** | place the battlefield again (it follows the ray until confirmed) |
-| **Tab** | confirm the placement (a click on the panel's 确认放置 does the same) |
 
 What is visible: spheres for thumb tip, index tip and pinch point of each hand, the rays, the extent of the
 battlefield, a marker on every pad and rift gate (gold under the ray, orange when picked), and — since AR03 —
@@ -179,6 +179,11 @@ and exits — it never waits or scans again.
 
 ### 4.1 What the Station Pro taught on 2026-12-01 (the first device session)
 
+- **What the user saw with version 6 (2026-12-01, glasses on): the interface swung with the Station, no ray, nothing
+  to click.** The log alone had said "controller active, ray valid": a valid pose is not a visible ray, and a
+  battlefield that follows the ray until confirmed never stops moving. Since AR03-H3 the game logs its state changes
+  as `[AR] …` lines (placed once, tray fixed, pointer lost, primary down on, click, drag begins / released);
+  a click that reached a button is an `[AR] click` line, nothing less.
 - **Read the log once, as a whole.** `adb -s <serial> logcat -d -b main -b system -b crash -v threadtime --pid=<pid>`
   gives everything the game's process has logged since it started (the `main` ring buffer is 2 MiB; it held four
   minutes while the game ran). `-Action logcat` does this now. A **stream** (`adb logcat` without `-d`, a
@@ -200,7 +205,8 @@ and exits — it never waits or scans again.
   of the SDK looks for `GfxPluginRokidXRLoader` and throws — about four thousand log lines a second (AR_STATUS, the
   device session).
 - **The Station Pro's controller** (AR03-H2) is read through the SDK's own 3DoF module, `ThreeDofEventInput`
-  (`RokidSpatialInputSource.cs`): its interactor draws the official ray and cursor, `GetRayPose().RayPose` is the ray,
+  (`RokidSpatialInputSource.cs`): `GetRayPose().RayPose` is the ray (the SDK interactor's own line and cursor are
+  switched off since AR03-H3 — the user never saw them on the device; the game draws its own ray from the pose),
   its `ThreeDofSelector` the confirm key, `RKNativeInput` the back key and the directions. The module is started in
   `BeyondSightXrBoot.Start`, after a bare `EventSystem` (the SDK's `ActiveModule` writes `EventSystem.current`).
   The keys a Station reports are read, not guessed: `adb -s <serial> shell getevent -l /dev/input/event2` while the
