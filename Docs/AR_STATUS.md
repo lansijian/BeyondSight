@@ -1,18 +1,51 @@
 # AR status
 
-**Current phase: AR03 — the battle by hand. A device test candidate (2026-12-01).** The whole battle — four
-waves, 断界将, the result, a new battle — can be played with head and hands alone in the simulator, and the APK
-of it is built. No Rokid AR Studio has been connected: nothing on the device is verified, and the phase is not
-accepted on the device until the user's test of the candidate has been made. AR04 has not been started.
+**Current phase: AR03 — the battle by hand. A device test candidate (2026-12-01); the first run on a device the same
+evening.** The whole battle — four waves, 断界将, the result, a new battle — can be played with head and hands alone in
+the simulator. The user put version 3 on a Rokid Station Pro: the Unity logo, then nothing. The log of the device named
+three defects of the bootstrap; they are fixed on `fix/ar03-device-bootstrap` and version 5 boots on the device as far as
+the making of the spatial interface — **RUNTIME VERIFIED by the device's log**. The glasses were not attached to the
+Station during those runs, so what is seen through them, head tracking, hand tracking and comfort are **DEVICE NOT
+TESTED**: the phase is not accepted on the device until the user's test with the glasses on has been made. AR04 has not
+been started.
 
 | | |
 |---|---|
-| Branch | `feature/ar03-device-candidate`, from `feature/ar02-spatial` (`c02d4313b0d147d79796af74240d46c12b2e8d45`) |
-| Compare with main | https://github.com/lansijian/BeyondSight/compare/main...feature/ar03-device-candidate (no pull request was made: this machine has no token for the GitHub API) |
-| Commits of the phase | `f91fef7…` the contract of spaces and the interface; `f211f6e…` the hygiene check; `2d8dc6e…` the panels as the first real renders showed them; `afa1699…` a chosen card and a pinch on the pad set the guard, the battle by hands through the Boss; `4fc1c926838c…` the character set and the font follow the new words — the APK is made from it; the documents follow |
+| Branch | `fix/ar03-device-bootstrap` (from `feature/ar03-device-candidate`, `edbb144`), which is from `feature/ar02-spatial` (`c02d4313b0d147d79796af74240d46c12b2e8d45`). Not merged |
+| Compare with main | https://github.com/lansijian/BeyondSight/compare/main...fix/ar03-device-bootstrap (the candidate's: https://github.com/lansijian/BeyondSight/compare/main...feature/ar03-device-candidate ; no pull request was made: this machine has no token for the GitHub API) |
+| Commits of the phase | `f91fef7…` the contract of spaces and the interface; `f211f6e…` the hygiene check; `2d8dc6e…` the panels as the first real renders showed them; `afa1699…` a chosen card and a pinch on the pad set the guard, the battle by hands through the Boss; `4fc1c926838c…` the character set and the font follow the new words — version 3 of the APK is made from it; `edbb144…` the documents; **`34b00cf…`** the window setup of a desktop no longer stops `Host.Awake` on Android, and the SDK's define is set — version 4; **`f2eaf57…`** the spatial view is made in a build without the pipeline's Unlit shader — version 5 |
 | Workspace | `E:\Rokid2027\界隙\BeyondSight-Development` (the only one for the main line); the XR build is made in `E:\Rokid2027\BeyondSight-XRBuild\<commit>` |
-| Delivery | `E:\Rokid2027\BeyondSight-DeviceTest\` — the APK, the tools that install it, the listing's texts, the test guide and form, `READ_ME_FIRST.md` |
+| Delivery | `E:\Rokid2027\BeyondSight-DeviceTest\` — `01_APK\v5_0.3.2-device-test\BeyondSight-DeviceTest-v5.apk` is the one to test (version 3 stays there for comparison); the tools that install it, the listing's texts, the test guide and form, `READ_ME_FIRST.md`, `BUILD_INFO.txt`; the logs of the device session under `05_device_logs\H1\` |
 | Date | 2026-12-01 |
+
+## The first run on a device (2026-12-01 evening, AR03-H1)
+
+Station Pro (`RG-stationPro`, Android 12, SDK 32), the glasses Rokid Max Pro. The user installed version 3 by ADB and
+saw the Unity logo and nothing else. What the device's log said, and what was done:
+
+| What the log said | Why | The fix | Status |
+|---|---|---|---|
+| The process lived for minutes and was force-stopped by the task manager: no native crash, no Java crash, no ANR. The OpenXR session reached `FOCUSED`, the SLAM gave 6DoF poses, the runtime rendered 80 frames a second. Nothing of the game was ever logged | `Host.Awake` stopped at its first line: `DisplaySetup.Start()` asks `Screen.mainWindowDisplayInfo`, which throws `NotSupportedException` off a desktop (the window setup of 2026-11-29 was never run on Android). No camera, world, spatial interface or battle was made | `DisplaySetup` manages the window on a desktop Player only (`WindowIsOurs`); elsewhere the defaults stand. Tests: 9 | version 4; on the device `Host.Awake` went through: `[HOST] AR background…`, `[WORLD] built: gates=6 pads=7`, `[CAMERA] mode=RokidDevice`, `[BATTLE] new run` |
+| About 4000 log lines a second: `DllNotFoundException: GfxPluginRokidXRLoader` from every native call of the Rokid SDK (`MRCLoader.Update`, `UXRSDK.Load`, `FollowCamera`, `InputModuleManager`) | The SDK names its native library by the define `USE_ROKID_OPENXR` and adds it itself only when `com.rokid.openxr` lies as a folder under `Packages/` (`Editor/DefineMacroOnImport.cs`). In the staged build it is a registry dependency, so the define was never set and the SDK looked for the legacy library, which no build of this project has | `XRStageSetup.Configure` sets the define for Android; every call now goes to `rokid_openxr_api`, the library in the APK | version 4: no such exception; the gesture subsystem starts (`RokidHandTrackingAim CreateHands()`) |
+| `ArgumentNullException: shader` in `SpatialBattlefieldView.MakeMaterials` — after the first fix, on the device only | `Shader.Find("Universal Render Pipeline/Unlit")` gives null in a build: no material of this project uses that shader and it is not among the always included shaders. `Awake` stopped before `MakeMarkers` and before `ArBattleInterface` was added: no tray, nothing to place the battlefield with | `ResolveShader`: the pipeline's Unlit when the build has it, else `Sprites/Default`, else nothing — and never throws; the interface is made all the same. The stage puts the Unlit among the always included shaders. Tests: 3 | version 5: `[AR] font BSGameSans made` (`ArBattleInterface.Awake`), then `[XR] started: … gesture module True | camera True`; no exception of the game in the whole boot |
+
+How it was read: the whole `main` buffer of the game's process (`adb logcat -d -b main -b system -b crash --pid=<pid>`,
+no line limit) after one launch; a host-side logcat stream and a device-side logcat file both stopped by themselves about
+15 s after the game began to render on this Station. The scripts are in the delivery folder's `05_device_logs\H1\`
+(`gate0_capture.ps1` the state without touching the app, `h1_launch_dump.ps1` a launch and one read, `extract*.py`
+bounded digests); `Tools\xr\install_rokid.ps1 -Action logcat` reads the same way now.
+
+What the device said and is **not** explained or done:
+
+- one `OPENGL NATIVE PLUG-IN ERROR: GL_INVALID_OPERATION` a frame, from the first rendered frame of the game on
+  (none while version 3 rendered an empty scene); the render loop runs at 15–16 frames a second with the runtime's
+  `gpu` reading at 99 % (Medium, the realtime reflection probe and the post-processing of the PC look);
+- with no glasses attached the runtime fails every `oxr_getHeadPose` with `-101` (`getAttachedGlassInfo: count = 0`,
+  `未成功获取眼镜sn`) and the SDK logs `HandTracking: 功能不支持, 眼镜设备模型:` with an empty model — the state of
+  the room during these runs, not a verdict on the game.
+
+PC regression of the fix branch: EditMode 158 of 158; PlayMode, the markers' contract test, 1 of 1; no PC Player was
+built from it (the changes are on the Android boot path, the staged build's settings and a tool).
 
 ## Done, and how it is known
 
@@ -30,10 +63,11 @@ accepted on the device until the user's test of the candidate has been made. AR0
 | A two-hand gesture that lost a hand blocked one hand for good (AR02): it is over 0.4 s after nobody pinches. The preview followed the ray that reached for 确认放置: it does not follow a ray a panel takes | SIM VERIFIED |
 | **7.1, what was done**: on a spatial launch the PC sky, the clouds and the far mountains are hidden; the interface creates no material instance in a frame (the markers and the proxies read `sharedMaterial`; before, the panel's images made one per frame); nothing of the interface logs in a frame. **7.1, what was not done** (each needs a device to judge its effect, and there was none): the realtime reflection probe (rendered once at the start, as on the PC) and the post-processing of the PC look are not reduced or switched off for AR; the game's shaders were not checked for stereo rendering (multiview / instancing); the transparent particles of the battle's effects are not limited on AR. No frame rate is claimed for the device | the first part STATIC VERIFIED; the rest NOT DONE |
 | PC regression: EditMode 146 of 146 (the 146 of AR02, two of them rewritten for the held pinch), PlayMode 6 of 6 (2 of AR02, 4 new; a 7th, the screenshots, is explicit and skipped), PC Player built from it (`Builds\PC\AR03C\BeyondSight.exe`; one document was being edited in the tree, nothing of the game), scripted standard battle `loghash=aa7b506143cf` | EDITOR VERIFIED (tests) and a Player run |
-| Staged XR build from `4fc1c92…`: `0.3.0-device-test`, versionCode 3, 87,056,955 bytes, sha256 `6c4810b75d3469756de66a33e1af1a1cd0cf3516d3f7728038eea0da77c5d869`; 0 build errors; `com.beyondsight.game`, minSdk 28, targetSdk 36, `arm64-v8a`, IL2CPP, OpenGL ES 3; launcher `com.unity3d.player.UnityPlayerActivity`; OpenXR with Rokid's five features and Unity's Hand Tracking; signed with the **debug** certificate of Unity's keystore (SHA-256 `effe7e02eff65ed0fde1952b824a7c19255ab473110e5c2cff02d3ffc6561136`): a build for a device test, not a release for the store | APK BUILT — `E:\Rokid2027\BeyondSight-XRBuild\4fc1c926838c\Builds\Android\device-test\BeyondSight.apk`, and a copy in the delivery folder |
-| The device tools: `Tools\xr\install_rokid.ps1` (check, install, launch, logcat) and the three scripts of the delivery folder that call it; `-Action check` ran: no device attached | NOT TESTED on a device |
+| Staged XR build from `4fc1c92…`: `0.3.0-device-test`, versionCode 3, 87,056,955 bytes, sha256 `6c4810b75d3469756de66a33e1af1a1cd0cf3516d3f7728038eea0da77c5d869`; 0 build errors; `com.beyondsight.game`, minSdk 28, targetSdk 36, `arm64-v8a`, IL2CPP, OpenGL ES 3; launcher `com.unity3d.player.UnityPlayerActivity`; OpenXR with Rokid's five features and Unity's Hand Tracking; signed with the **debug** certificate of Unity's keystore (SHA-256 `effe7e02eff65ed0fde1952b824a7c19255ab473110e5c2cff02d3ffc6561136`): a build for a device test, not a release for the store | APK BUILT — **on the device: the game is not made** (the three defects above) |
+| Staged XR build from `f2eaf57…`: `0.3.2-device-test`, versionCode 5, 87,070,915 bytes, sha256 `95c5c4926426463b2653cd02628117db3cfa37d9886ef4936a02f3a777da82f3`; the same package, libraries and certificate; the define `USE_ROKID_OPENXR` in the stage's Android symbols (`GfxPluginRokidXRLoader` is gone from the metadata, `rokid_openxr_api` is there) and the pipeline's Unlit among the always included shaders | APK BUILT — `E:\Rokid2027\BeyondSight-XRBuild\f2eaf5774b66\Builds\Android\device-test\BeyondSight.apk`, and a copy in the delivery folder; installed by `adb install -r` on the Station Pro; **boot RUNTIME VERIFIED by the log** (above) |
+| The device tools: `Tools\xr\install_rokid.ps1` (check, install, launch, logcat) and the three scripts of the delivery folder that call it. On 2026-12-01 evening: `check` read the Station Pro (`RG-stationPro`, Android 12); `install` was done with `adb install -r` (versions 4 and 5 over 3); `logcat` now reads the whole buffers of the game's process in one go (a stream stopped by itself on this Station) | used on the Station Pro; the glasses: NOT TESTED |
 | Repository hygiene workflow | ran on GitHub at the push of the branch: see the run list of the branch |
-| Anything on Rokid AR Studio: head tracking, hand tracking, the two-hand gesture, the look, comfort, frame rate, heat | NOT TESTED: no device has been connected |
+| Anything on Rokid AR Studio: what the glasses show, head tracking, hand tracking, the two-hand gesture, the look, comfort, frame rate, heat | NOT TESTED: the Station Pro has run the game, the glasses were not attached to it |
 
 ## What AR03 did about AR02's review
 
@@ -47,12 +81,15 @@ fixed and tested.
 
 ## Blockers
 
-1. **No Rokid AR Studio has been connected.** The device path is compiled, packed and — for the first time —
-   rendered in the simulator; it has never run on the device.
+1. **The device has run the game once, without the glasses on.** The Station Pro was connected on 2026-12-01 evening
+   and version 5 was installed and launched on it by ADB: its boot is read from the log (above). The glasses were not
+   attached to the Station during those runs, so nothing of what they show, of head and hand tracking and of comfort is
+   known. The next run is the user's, with the glasses on.
 2. **The official Emulator was not obtained** and the official rig's input modules throw on entering play
    mode in the Editor (matrix, section 10).
-3. **The APK is signed with a debug certificate.** Whether the store takes it, and with what key a release
-   is to be signed, is to be read in the console after login (the documents of this session could not reach it).
+3. **The APK is signed with a debug certificate** (versions 3, 4 and 5 with the same one, so `adb install -r` replaces
+   one by the other). Whether the store takes it, and with what key a release is to be signed, is to be read in the
+   console after login (the documents of this session could not reach it).
 
 ## Known limits
 
@@ -76,5 +113,6 @@ fixed and tested.
 
 ## Next single task
 
-The user's device test of the candidate (`E:\Rokid2027\BeyondSight-DeviceTest\READ_ME_FIRST.md`,
-the guide and the form in `04_测试说明`); what it finds decides AR04.
+The user's device test of version 5 with the glasses on (`E:\Rokid2027\BeyondSight-DeviceTest\READ_ME_FIRST.md`,
+the guide and the form in `04_测试说明`; the first thing to look at is whether the tray is in view and whether a pinch
+reaches it); what it finds decides AR04.

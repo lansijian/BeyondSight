@@ -174,10 +174,34 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools\xr\install_rokid.ps1 -
 
 `check` lists the devices (`adb devices -l`) and reads model, Android release, SDK, ABI and firmware of the
 one it will use; `install` does `adb -s <serial> install -r` and reads the version back; `launch` resolves
-the launcher activity from the device (`cmd package resolve-activity`) and starts it; `logcat` writes a
-bounded log and prints the lines that begin with `[XR]`, `[HOST]`, `[CAMERA]`, `[SPATIAL]`, `[WORLD]`.
+the launcher activity from the device (`cmd package resolve-activity`) and starts it; `logcat` writes the whole
+buffers of the game's process when it runs (else the last lines of every process) and prints the lines that begin
+with `[XR]`, `[HOST]`, `[CAMERA]`, `[SPATIAL]`, `[WORLD]`.
 One device at a time: with several attached and no `-Serial` it refuses; with none it says NOT TESTED once
 and exits — it never waits or scans again.
+
+### 4.1 What the Station Pro taught on 2026-12-01 (the first device session)
+
+- **Read the log once, as a whole.** `adb -s <serial> logcat -d -b main -b system -b crash -v threadtime --pid=<pid>`
+  gives everything the game's process has logged since it started (the `main` ring buffer is 2 MiB; it held four
+  minutes while the game ran). `-Action logcat` does this now. A **stream** (`adb logcat` without `-d`, a
+  host-side redirect or a device-side `-f` file alike) stopped by itself about 15 s after the game began to
+  render — twice. A line limit (`-t 500`) covers under two seconds: with no glasses on, the runtime logs
+  several `oxr_getHeadPose` errors a frame.
+- **Never a pipe around a bare `adb` that may start the server.** `install_rokid.ps1` starts it detached first
+  (`Start-Process adb start-server -WindowStyle Hidden -Wait`). An `adb install` hung once for five minutes while
+  the host's adb server was being restarted by another client; a bounded retry installed in three seconds.
+- **The first thing to look for is the game's own lines**: `[HOST]`, `[WORLD]`, `[CAMERA] mode=RokidDevice`, `[AR] font
+  BSGameSans made`, `[XR] started: …`. When they are missing and the XR session is `FOCUSED`, the game did not boot;
+  the exception is in the same buffer, usually a few lines above. `extract*.py` in the delivery folder's
+  `05_device_logs\H1\` print bounded digests instead of the whole buffer.
+- **Without the glasses attached** the runtime says `getAttachedGlassInfo: return when count = 0` and
+  `未成功获取眼镜sn`, every head pose fails with `-101`, and the SDK logs `HandTracking: 功能不支持, 眼镜设备模型:` with an
+  empty model. That is the state of the room, not a verdict on the game: nothing of tracking can be judged until the
+  glasses are on.
+- **The SDK's define** `USE_ROKID_OPENXR` is set by `XRStageSetup.Configure` for Android. Without it every native call
+  of the SDK looks for `GfxPluginRokidXRLoader` and throws — about four thousand log lines a second (AR_STATUS, the
+  device session).
 
 ## 5. Device preparation — NOT TESTED
 

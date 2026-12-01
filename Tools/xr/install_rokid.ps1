@@ -75,9 +75,18 @@ switch ($Action) {
     if (($out -join ' ') -match 'Error|Exception|not found') { "LAUNCH FAILED"; exit 1 }
   }
   'logcat' {
+    # Read once, never as a stream: on Station Pro a host-side logcat stream stopped by itself about 15 s after this
+    # game began to render (2026-12-01, the first device test). While the game runs the WHOLE buffers of its process are
+    # read: without glasses on, the runtime logs several head-pose errors a frame, so a line count covers seconds, not the boot.
     if (-not $LogcatFile) { $LogcatFile = Join-Path (Get-Location) ("logcat-{0}-{1}.txt" -f $s, (Get-Date -Format 'yyyyMMdd-HHmmss')) }
-    Adb logcat -d -t $LogcatLines | Out-File -LiteralPath $LogcatFile -Encoding utf8
-    "logcat: $LogcatFile ($LogcatLines lines at most)"
+    $gamePid = ((Adb shell pidof $Package 2>&1) -join '').Trim()
+    if ($gamePid -match '^\d+$') {
+      Adb logcat -d -b main -b system -b crash -v threadtime "--pid=$gamePid" | Out-File -LiteralPath $LogcatFile -Encoding utf8
+      "logcat: $LogcatFile (the whole buffers of $Package, pid $gamePid)"
+    } else {
+      Adb logcat -d -b main -b system -b crash -v threadtime -t $LogcatLines | Out-File -LiteralPath $LogcatFile -Encoding utf8
+      "logcat: $LogcatFile ($Package is not running: the last $LogcatLines lines of every process)"
+    }
     Get-Content -LiteralPath $LogcatFile | Select-String -Pattern '\[XR\]|\[HOST\]|\[CAMERA\]|\[SPATIAL\]|\[WORLD\]|\[AR\]|\[BATTLE\] cmd|FATAL|AndroidRuntime|E Unity' | Select-Object -First 40 | ForEach-Object { '  ' + $_.Line.Substring(0, [Math]::Min(200, $_.Line.Length)) }
   }
 }
