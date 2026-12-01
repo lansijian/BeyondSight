@@ -48,11 +48,35 @@ namespace BeyondSight.Boot
         static float _pendingUntil;     // ... after this long it is taken as shown (a switch of mode takes frames)
         static float _resizeSince = -1f;  // when a window being resized by hand was last seen at its present size
 
+        /// <summary>
+        /// Whether the window is ours to place: the Player of a desktop. Elsewhere — Android (the Rokid device
+        /// build), iOS, WebGL — Screen.mainWindowDisplayInfo throws NotSupportedException. It did so on the device on
+        /// 2026-12-01: Host.Awake stopped at its first line, the DisplaySetup.Start below, and nothing of the game was
+        /// made after the Unity logo (Evidence/ar03/device_h1). There nothing is managed and the defaults stand, as in
+        /// an evidence launch.
+        /// </summary>
+        public static bool WindowIsOurs(RuntimePlatform platform)
+        {
+            switch (platform)
+            {
+                case RuntimePlatform.WindowsPlayer:
+                case RuntimePlatform.OSXPlayer:
+                case RuntimePlatform.LinuxPlayer:
+                case RuntimePlatform.WindowsEditor:
+                case RuntimePlatform.OSXEditor:
+                case RuntimePlatform.LinuxEditor:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         /// <summary>Called once from Host.Awake, before the first frame.</summary>
         public static void Start()
         {
             if (_started) return;
             _started = true;
+            if (!WindowIsOurs(Application.platform)) return;
             string spec = ShotRunner.Arg("-bsDisplay");
             bool evidence = ShotRunner.Requested;
             if (evidence && spec == null) return;      // an evidence launch shows what its launch arguments say, as before

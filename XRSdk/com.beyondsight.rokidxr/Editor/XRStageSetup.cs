@@ -28,8 +28,10 @@ namespace BeyondSight.XR.Editor
     {
         public const string ScenePath = "Assets/_Game/Scenes/XRLaunch.unity";
         public const string PackageName = "com.beyondsight.game";
-        public const string VersionName = "0.3.0-device-test";
-        public const int VersionCode = 3;
+        public const string VersionName = "0.3.1-device-test";
+        public const int VersionCode = 4;
+        /// <summary>The SDK's own switch between its two native libraries (com.rokid.xr.unity Runtime/ApiConstants.cs).</summary>
+        public const string RokidOpenXRDefine = "USE_ROKID_OPENXR";
 
         [MenuItem("BeyondSight/XR/Prepare the Android XR build")]
         public static void Prepare()
@@ -43,7 +45,8 @@ namespace BeyondSight.XR.Editor
         public static void Configure()
         {
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, PackageName);
-            // The device test candidate of 2026-12-01. The code rises with every build: 1 was the first APK of AR02, 2 the first candidate of AR03.
+            // The device builds of 2026-12-01. The code rises with every build: 1 was the first APK of AR02, 2 the first
+            // candidate of AR03, 3 its candidate (the first on a device), 4 the bootstrap fix after that device test.
             PlayerSettings.bundleVersion = VersionName;
             PlayerSettings.Android.bundleVersionCode = VersionCode;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel28;
@@ -58,6 +61,16 @@ namespace BeyondSight.XR.Editor
             PlayerSettings.Android.optimizedFramePacing = false;
             EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
             SetActiveInputHandler(2);   // Both: the game reads the legacy Input, the SDK registers Input System layouts
+            // The SDK's C# layer names its native library by this define: with it every call goes to rokid_openxr_api,
+            // the library of com.rokid.openxr that is in the APK; without it to GfxPluginRokidXRLoader, which no build of
+            // this project has. The SDK adds the define itself only when that package lies as a folder under Packages/
+            // (com.rokid.openxr Editor/DefineMacroOnImport.cs); here it is a registry dependency, so it is set here. On
+            // the device of 2026-12-01 every native call of the SDK threw DllNotFoundException — about four thousand
+            // log lines a second.
+            var androidTarget = UnityEditor.Build.NamedBuildTarget.FromBuildTargetGroup(BuildTargetGroup.Android);
+            string androidDefines = PlayerSettings.GetScriptingDefineSymbols(androidTarget);
+            if (!androidDefines.Split(';').Any(d => d.Trim() == RokidOpenXRDefine))
+                PlayerSettings.SetScriptingDefineSymbols(androidTarget, (androidDefines.Length == 0 ? "" : androidDefines + ";") + RokidOpenXRDefine);
 
             // ---- XR plug-in management for Android: the per-platform settings object, on disk and registered ----
             XRGeneralSettingsPerBuildTarget perTarget;
