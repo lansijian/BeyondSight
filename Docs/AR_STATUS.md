@@ -34,7 +34,7 @@ nothing of it is started.
 | Compare with main | https://github.com/lansijian/BeyondSight/compare/main...fix/ar03-adaptive-hud (no pull request was made: this machine has no token for the GitHub API) |
 | Commits of the phase | `8c228f2fec37dd93bd9458c63cead2df56aaac17` the HUD and the tray follow the head; the pause menu; one target a ray; the hidden panels; the tests; the documents follow |
 | Workspace | `E:\Rokid2027\界隙\BeyondSight-Development` (the only one for the main line); the XR build is made in `E:\Rokid2027\BeyondSight-XRBuild\<commit>` |
-| Delivery | `E:\Rokid2027\BeyondSight-DeviceTest\` — `01_APK\v8_adaptive-hud\BeyondSight-DeviceTest-v8.apk` is the one to test (v7, v6, v5 and v3 stay for comparison); the tools, the texts, the guide and the form; the logs of the device sessions under `05_device_logs\` (`H4` for this one) |
+| Delivery | `E:\Rokid2027\BeyondSight-DeviceTest\` — `01_APK\v8_adaptive-hud\BeyondSight-DeviceTest-v8.apk` is the one to test (the older APKs, the old PC builds and the raw device logs were removed in the consolidation of 2026-12-02; `01_APK\Diagnostic` holds the XR probe APK); the tools, the texts, the guide and the form; the logs of the device sessions under `05_device_logs\` (`H4` for this one) |
 | Date | 2026-12-02 |
 
 ## AR03-H4 — the HUD and the tray follow the head (2026-12-02)
