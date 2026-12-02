@@ -23,7 +23,7 @@ expected to open the project, but that is **NOT TESTED** (section 8).
 ```
 git clone https://github.com/lansijian/BeyondSight.git
 cd BeyondSight
-git checkout baseline-q197        # the documented baseline; main is the same code plus later documents
+git checkout v0.3.5               # the V8 baseline (main); baseline-q197 is the older PC-only baseline
 ```
 
 The Unity project is the folder `UnityProject` inside the repository, not the repository root.
@@ -57,10 +57,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools\unity_tests.ps1 -Tag m
 
 Starts the editor in batch mode on `UnityProject`, runs the EditMode tests, and writes
 `Evidence\my_tests.xml` and `Evidence\unity_my_tests.log`. The console ends with a line such as
-`total=111 passed=111 failed=0 result=Passed`. The exit code is 0 only when every test passed and the
+`total=161 passed=161 failed=0 result=Passed`. The exit code is 0 only when every test passed and the
 scripts compiled. Use a new `-Tag` each time: a result file of the same name is removed first.
 
-The same tests are in the editor's Test Runner window (EditMode tab): 111 tests, all expected to pass.
+The same tests are in the editor's Test Runner window (EditMode tab): 161 tests, all expected to pass.
 
 ## 6. Build the PC Player
 
@@ -137,13 +137,18 @@ Changing them in the scripts is allowed; nothing else depends on those paths.
   seeds on the rules core alone and writes `Evidence\my_sim\`. `-Mode loghash` compares two copies of the
   rules core by the hash of their event logs; `-Mode config` dumps every value of a number set.
 
-## 10. Android and Rokid glasses: built, never run on a device
+## 10. Android and Rokid AR Studio: built, run on the device, accepted as V8
 
 The PC project itself has no Android configuration: its settings carry Unity's Android defaults (minimum
 API level 22), no XR package and no Rokid SDK, and it is to stay that way. The Rokid XR build of the game
-is made elsewhere, on the AR branches (`feature/ar02-spatial` and later): `Tools\xr\prepare_xr_stage.ps1`
-exports a commit into an ASCII-path stage with the Rokid SDK and the adapter package in its manifest, and
-`Tools\xr\build_rokid.ps1` builds and checks the APK there. The steps, the toolchain they need and what
-has been measured are in `Docs/DEVICE_RUNBOOK.md`, section 3.1; the state of the device work is in
-`Docs/AR_STATUS.md`. No Rokid device has been connected: everything on the device is NOT TESTED.
-`Docs/DEVELOPMENT_STATUS.md` lists what the AR version still needs.
+is made from a commit: `Tools\xr\prepare_xr_stage.ps1` exports the commit into an ASCII-path stage
+(`E:\Rokid2027\BeyondSight-XRBuild\<commit>`: a path without spaces or non-ASCII characters, with a
+private TEMP) whose manifest holds the Rokid SDK (`com.rokid.xr.unity` 3.0.3 from Rokid's npm registry) and
+the adapter package (`XRSdk/`, by a `file:` reference), and `Tools\xr\build_rokid.ps1` builds and checks the
+APK there (arm64, IL2CPP, OpenXR; signed with Unity's debug key unless a keystore is given). The steps, the
+toolchain they need and how the APK is installed and read are in `Docs\DEVICE_RUNBOOK.md`, sections 2 to 4.
+
+Version 8 (`0.3.5-adaptive-hud`, versionCode 8, from commit `8c228f2`) has run on Rokid AR Studio worn by
+the user, who accepted the overall experience; the state of the device work — what is verified, what is
+not — is in `Docs\AR_STATUS.md`, and `Docs\DEVELOPMENT_STATUS.md` lists what the AR version still needs.
+Pipelines need an Android SDK and NDK that Unity's version accepts; the versions used are in the runbook.

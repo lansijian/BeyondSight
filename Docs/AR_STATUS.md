@@ -19,6 +19,15 @@ approved them. A ray has one target; a release after a cancel, a loss or a modal
 battlefield (its tests unchanged). Version 8 carries it. What the glasses make of the new layout is to be confirmed
 by the user: **DEVICE VERIFIED is not claimed.** AR04 has not been started.
 
+**Baseline (2026-12-02).** After this the user wore Rokid AR Studio, played version 8 and was satisfied with the
+overall experience. On that, version 8 is the stable baseline of the game: `main` was advanced by fast-forward to
+the branch's head and tagged `v0.3.5` and `baseline-ar03-v8` (the code of the APK is commit `8c228f2`; the
+commit after it changed documents only). The device has been put away; no further device test is planned for
+now. **The acceptance is of the whole, not of each item**: the form's thirteen items of group A were not filled
+in one by one and stay NOT TESTED as written, and what was not measured (the field of view of the glasses, the
+frame rate, comfort) is still not measured. The next phase's requirements are in `Docs/NEXT_PHASE_AR04.md`;
+nothing of it is started.
+
 | | |
 |---|---|
 | Branch | `fix/ar03-adaptive-hud` (from `fix/ar03-static-battlefield` `0ee2918`). Not merged |
@@ -168,13 +177,11 @@ fixed and tested.
 
 ## Blockers
 
-1. **Version 8's layout is not verified on the device.** The user has accepted the battlefield, the ray and the basic
-   interaction of version 7 with the glasses on; what is new in version 8 — nothing before the field at the opening,
-   the HUD read with the head upright, the tray found by tipping the head, both following the player round the field
-   without a shake, the tray still under a press, the panels where the tray was, 重新开始 asked twice — is laid out
-   by angles and renders through the device's field of view and is to be confirmed by the user with the glasses on
-   (the form's group A). The log of version 8 without the glasses says the boot, the module and the ray are as in
-   version 7.
+1. **Version 8 is accepted as a whole, not item by item, and nothing was measured.** The user wore the glasses, played
+   version 8 and was satisfied with the overall experience (2026-12-02); the form's items (group A) were not gone
+   through one by one. Not measured on the device: the field of view of the glasses (the layout was made for 44°
+   across and 25.8° up and down; the runtime reports an eye buffer of 1920 × 1200), the frame rate, heat, comfort,
+   stereo correctness. Not done: the store release and its signing key.
 2. **The official Emulator was not obtained** and the official rig's input modules throw on entering play
    mode in the Editor (matrix, section 10).
 3. **The APK is signed with a debug certificate** (versions 3 to 8 with the same one, so `adb install -r` replaces
@@ -221,7 +228,6 @@ fixed and tested.
 
 ## Next single task
 
-The user's device test of version 8 (`E:\Rokid2027\BeyondSight-DeviceTest\READ_ME_FIRST.md`, the guide and the form
-in `04_测试说明`, group A): nothing before the field at the opening; the HUD read with the head upright; the tray
-found by tipping the head; both following round the field without a shake; the tray still under a press; the pad's
-panel where the tray was; 重新开始 asked twice. What it finds decides the next step; AR04 is not started.
+AR04, by `Docs/NEXT_PHASE_AR04.md` — requirements only, nothing started: health and battle information on the AR
+battlefield (P0) and the six rift gates as the core strategic mechanism (P0), each beginning with a review of
+what the rules already do; taking over a guard (P1) and balance with attack presentation (P1) after them.

@@ -1,8 +1,11 @@
-# Development status (Q197)
+# Development status (V8 baseline)
 
-What the code on the `baseline-q197` tag does, what it half does, and what it does not do. Written from
-a review of the source on 2026-11-30. "Implemented" here means the code is there and the EditMode tests
-and a scripted battle pass; it does not mean a person has played and approved it.
+What the code on `main` at the V8 baseline (tags `v0.3.5` and `baseline-ar03-v8`) does, what it half does,
+and what it does not do. Sections 1, 2 and 4 describe the PC game and were written from a review of the
+source on 2026-11-30 (Q197): its rules and presentation are unchanged since. Sections 3, 5 and 6 were
+brought up to date on 2026-12-02 for the AR version (AR01 to AR03, `Docs/AR_STATUS.md`). "Implemented"
+here means the code is there and the EditMode tests and a scripted battle pass; it does not mean a person
+has played and approved it — except where the text says so of the AR version on the device.
 
 ## 1. Implemented
 
@@ -51,18 +54,28 @@ Blender modelling and export scripts, texture packing.
 
 ## 3. Not implemented
 
-Everything that turns the game into an AR game for Rokid glasses:
+Of the AR version for Rokid AR Studio (Rokid Max Pro + Station Pro):
 
-- AR session, XR origin, tracking (none of the XR packages is in `manifest.json`).
-- Rokid SDK integration.
-- Hand tracking: joint data, gestures, pointing, pinching, grabbing.
-- Spatial anchors: placing and keeping the battlefield on a table or a room.
-- Head pose and a first-person view.
 - Manual control of a guard ("take over a turret": aiming and firing by hand or by gaze). The rules
   have no such command: `CommandType` has none, guards pick their targets themselves, and the core's
-  attack picks its target itself.
-- Touch input. The game is played with mouse and keyboard through the legacy Input Manager.
-- An Android build. No Android build of this project was ever made.
+  attack picks its target itself. Planned as AR04, not started (`Docs/NEXT_PHASE_AR04.md`).
+- Plane detection and persistent spatial anchors: the battlefield is placed once from the head's steady
+  pose on a plane 35 cm below the eyes; nothing finds a real table or keeps the place across launches.
+- Health bars of the units on the AR battlefield, and the rift gates as a deeper strategic mechanism
+  (`Docs/NEXT_PHASE_AR04.md`).
+- The store release: the APK is signed with the debug certificate; the signing key for a release has not
+  been chosen.
+- The dedicated tests of frame rate, heat, comfort and stereo rendering on the device. The user wore the
+  device and accepted the overall experience of V8; no measurement was made.
+
+Done since Q197 and verified in the simulator (the user's acceptance on the device is stated in
+`Docs/AR_STATUS.md`): the AR session on Rokid's OpenXR runtime; the Rokid UXR SDK 3.0.3 behind an adapter
+(`XRSdk/`) that the PC game's manifest never imports; the battlefield placed once in the room
+(`Runtime/Spatial/`); the Station Pro's controller ray as the only input — hand tracking and two-hand
+gestures are not in the game; a world-space interface that follows the head (`Runtime/Ar/`); the Android
+XR build of the game made from a commit in a generated workspace (`Tools/xr/`).
+
+Of the PC game: touch input (it is played with mouse and keyboard through the legacy Input Manager).
 
 ## 4. In the history but not in this version
 
@@ -86,27 +99,25 @@ Code in the repository that nothing uses any more:
 
 ## 5. AR technical base, as it stands
 
-| What the AR version needs | State in Q197 |
+| What the AR version needs | State at V8 (what Q197 had is in the repository's history of this document) |
 |---|---|
 | A rules engine that does not depend on the scene | Present. `BeyondSight.Core` has no UnityEngine reference and is tested on its own. |
-| An input adapter that turns device events into `GameCommand`s | The seam exists (`GameCommand`: "input adapters translate device events into these"); the only adapter is mouse and keyboard in `BattleController.Update`. |
+| An input adapter that turns device events into `GameCommand`s | Present: the pointer's contract (`Runtime/Input/SpatialInput.cs`, one `PointerState` a frame) is written by the simulator's mouse or by the Station Pro's controller (`XRSdk/`); the interface turns it into the orders of `BattleController.Spatial`, which send `GameCommand`s. The PC keeps its mouse-and-keyboard adapter in `BattleController.Update`. |
 | A rule for manual fire | Absent. Needs a new command and rules for aiming, a hand's reach, and cooldown. |
-| Input system | Legacy Input Manager (`activeInputHandler: 0`). The Input System package is installed but unused. XR plugins require the Input System package; switching touches every input call. |
-| Camera | A screen-space orbit camera on a flat battlefield seen from above and behind. A first-person or head-locked camera has no code. |
-| UI | IMGUI, which draws to the game view. It is not a world-space interface and does not fit a stereo, head-mounted display. |
-| World placement | The battlefield is built at the world origin from baked coordinates (`WorldMap`). There is no anchor, no scale relative to a room, no placement step. |
-| Rendering | Universal RP 14 with its renderer asset under `Assets/_Game/Settings`. No XR settings, no stereo rendering, no single-pass instanced setup. |
-| Build target | Windows 64-bit only (`BootBuild.BuildPlayer`). |
+| Input system | The PC game keeps the legacy Input Manager (`activeInputHandler: 0`). The generated Android workspace adds the Input System 1.8.1 that the Rokid SDK asks for; the PC game's input calls were not touched. |
+| Camera | The PC game has its screen-space orbit camera. On a spatial launch the camera is the XR rig's head camera (`LaunchContext.Camera`), given by the Rokid boot; the PC camera and the tactical camera are not made. |
+| UI | The PC game keeps its IMGUI HUD. On a spatial launch it is not drawn: the interface is world-space uGUI + TextMeshPro — a HUD above the line of sight and a tray below it that follow the head, hit by the controller's ray (`Runtime/Ar/`). |
+| World placement | The PC game builds the battlefield at the origin. On a spatial launch `BattlefieldSpace` puts it once in the room — from the head's steady pose, 0.9 m wide, as far as makes its width fit the device's field of view — and nothing moves it after; the rig is placed at the inverse of that transform, so the scene itself is not touched. |
+| Rendering | Universal RP 14 with its renderer asset under `Assets/_Game/Settings`. Stereo rendering comes from OpenXR in the generated Android workspace; there the sun casts no shadows and the PC post-processing is off; whether every shader is correct for stereo and what the frame rate is on the device have not been measured. |
+| Build target | Windows 64-bit (`BootBuild.BuildPlayer`) and, from a commit in a generated workspace, Android arm64 IL2CPP OpenXR (`Tools/xr/prepare_xr_stage.ps1`, `Tools/xr/build_rokid.ps1`). |
 
 ## 6. Blockers and technical debt
 
-- **Input system.** Moving to the Input System package is a prerequisite for XR and touches every
-  input call in the battle controller.
-- **The HUD is IMGUI.** It cannot be shown in a head-mounted display as it is. A world-space interface
-  is a rewrite of the HUD's drawing, not a setting.
-- **Camera and world placement.** The game assumes one fixed overhead view on a battlefield at the
-  origin. AR needs the battlefield placed on an anchor and viewed from inside the scene, which changes
-  the sizes and positions the presentation was tuned for.
+- **Input system, HUD, camera and placement for AR** were blockers at Q197. They were solved for the AR
+  version without touching the PC game: the pointer's contract and the device source, a world-space
+  interface of its own, the XR rig's camera, and `BattlefieldSpace`. What remains open is in sections 3
+  and 5 and in `Docs/AR_STATUS.md` (the device's field of view is not measured; the interface is laid
+  out by the device's field of view as 44° across and 25.8° up and down).
 - **`BattleController.cs` is 4,336 lines in one class (about 6,700 with its six parts).** It holds the frame,
   the input, the scripted player, the HUD's panels and the evidence switches. Input from a new device
   would add to it unless the adapter part is separated first.

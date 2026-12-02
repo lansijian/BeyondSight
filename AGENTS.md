@@ -32,8 +32,9 @@ Engineering mode, not research mode:
   `feature/ar01-foundation`, `feature/ar02-spatial`, `feature/ar03-ui`, `feature/ar04-turret`,
   `feature/ar05-balance`, `feature/ar06-device`.
 - Commit when a piece is complete. At the end of a phase: push the branch, open a PR (Draft is fine), stop.
-- Never: merge into `main` yourself, move the `baseline-q197` tag, force-push, `reset --hard`, `clean -fd`,
-  delete evidence, delete anything in the old private repository.
+- Never: merge into `main` yourself, move the `baseline-q197`, `v0.3.5` or `baseline-ar03-v8` tags, force-push,
+  `reset --hard`, `clean -fd`, delete evidence, delete anything in the old private repository. (`main` was
+  advanced once, by fast-forward and on the user's explicit authorization, on 2026-12-02.)
 - Commit identity: `lansijian <147810225+lansijian@users.noreply.github.com>`, set in the clone's own
   config. Never write a personal e-mail address into a commit.
 - Never committed: `Evidence/`, `Builds/`, `Library/`, `Temp/`, `Logs/`, recordings, keystores, any SDK
@@ -111,3 +112,4 @@ phase with a BLOCKED key item is not declared complete: what passed is kept and 
 | `Docs/ROKID_DEVICE_MATRIX.md` | the SDK, the device, the interfaces, each with how it is known |
 | `Docs/DEVICE_RUNBOOK.md` | simulation, APK, adb, device, release |
 | `Docs/BASELINE_Q197.md` | the baseline this roadmap started from |
+| `Docs/NEXT_PHASE_AR04.md` | the next phase's requirements (not started) |
