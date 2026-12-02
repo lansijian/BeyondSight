@@ -17,60 +17,76 @@ the battlefield placed by `SpatialBattlefieldController` — so the simulator dr
 path. There are no hands in the simulator since AR03-H2 (2026-12-01), and since AR03-H3 the battlefield is
 placed once, by itself, when the head's tracking has been steady for 0.4 s — there is nothing to confirm and no
 order that moves it. The overlay at the top left says what the controller and the ray see
-(`Placed | scale … | anchor … | pointer tracked ray held | hover … | ray -> button start 1.02 m | tray fixed`).
+(`Placed | scale … | anchor … | pointer tracked ray held | hover … | ray -> button start 1.02 m | tray before the eyes`).
 
 | Input | What it does |
 |---|---|
 | mouse | the ray: where it points |
-| **left mouse button** | the primary button: press, hold, release — a click on a button or a pad; held and moved, a drag of a guard card or of the battlefield (after 移动) |
+| **left mouse button** | the primary button: press, hold, release — a click on a button or a pad; pressed on a guard card and carried off, a drag of the card |
 | **right mouse button** (a click) or **Esc** | cancel: lets go one thing at a time |
 | hold the **right mouse button** and move | look around |
 | **W A S D** or arrows, **Q** / **E** | move the head; down / up |
 | **F5** | the pointer lost; **F7** or **F9**: all lost (head too); **F8** or **F10**: back |
 
-What is visible: spheres for thumb tip, index tip and pinch point of each hand, the rays, the extent of the
-battlefield, a marker on every pad and rift gate (gold under the ray, orange when picked), and — since AR03 —
-the battle's interface in the room: the **tray**, 38 × 9.5 cm, low before the eyes and leaning up towards them
-(the wave, the core's life, crystals and rift energy; the three guard cards with their price and what they do;
-*开始潮汐* and *暂停*; a line that says what to do next) — it stands in the room and comes along only when the
-head has gone a little way from it; the **panel of a pad** that was picked, over the pad; the **rift panel**
-over the gate that was picked; the **choice of a card** and the **result** before the eyes; and the
-**battlefield's orders** (*重新放置 / 恢复尺度 / 重新开始 / 收起*) up on the left once the battlefield is placed,
-and low before the eyes while it follows the ray (*确认放置*). On a spatial launch the PC sky, the clouds and
-the far mountains are hidden; in the simulator a plain grey stands for the room.
+What is visible (AR03-H4, 2026-12-02): a marker on every pad and rift gate (gold under the ray, orange when
+picked), the game's own ray (a cyan line with a cursor at its end), and — the battle's interface in the room —
+the **HUD**, 36 × 6.2 cm a metre before the eyes and 10 cm above them (the wave and the phase, the core's life
+with its bar, the crystals, the rift energy; the Boss's life while it is on the field; no button, it takes no
+ray); the **tray**, 38 × 6.9 cm, on the plane of the battlefield before its near edge along the line before the
+eyes (the three guard cards with their price and what they do; *开始潮汐* / *开始决战* and *暂停*; a line that
+says what to do next). Both are laid out from the head's position and turn, again when the head has moved more
+than 10 cm or turned more than 10°, and go there in about 0.2 s; they stand still while a button is down or a
+card is dragged. The **panel of a pad** that was picked and the **rift panel** open where the tray was (the tray
+steps aside while one is up). The **pause menu** (*继续*, *重新开始* — asked twice) and the **cards of the
+upgrade** and the **result** open where the head is at that moment and stay there. On a spatial launch the PC
+sky, the clouds and the far mountains are hidden; in the simulator a plain grey stands for the room.
 
-What starts: the battlefield comes up at 0.9 m wide on a plane 35 cm below the eyes, a metre ahead, and
-follows the pointing hand's ray until it is confirmed. A pinch counts when it is **held 0.15 s** on the same
-button, pad or gate (a button fills with gold as it is held); a pinch that turns into a two-hand gesture
-within that time presses nothing. Both hands pinching for 0.15 s begin a manipulation; moving the midpoint
-translates, the distance scales (0.6–2.0 of the placed scale), the turn of the line rotates. Letting go
-keeps the place. A hand that is lost ends the gesture and keeps the last valid place; 0.4 s after nobody
-pinches, one hand may act again. While a panel is the nearer thing under the ray, the pad behind it is not
-picked; a pad before a panel is.
+The simulator's field of view is far wider than the device's (the Rokid Max Pro's is taken as 44° across and
+25.8° up and down: `SpatialConfig`). What the device shows of the HUD and the tray is therefore judged by
+angles — the tests measure every panel's bearing and elevation from the head against that field of view — and by
+`SpatialScreenshotTests`, which renders through it.
 
-A whole battle by hand, two ways to set a guard: pick a pad (hold the pinch on its marker), its panel, hold
-on a guard's name; or hold on a guard card on the tray (it turns jade: chosen), then hold the pinch on an empty
-pad — that one pinch sets the guard there, and the card stays chosen for the next pad (hold on it again to let
-the choice go). Then *开始潮汐* on the tray; when a wave runs, pick a gate and hold on *开启* (the row the
-game's own scripted player would open is marked ★); after the wave, hold on a card; and so on through the
-fourth wave and 断界将 to the result and *再玩一次*. Every order goes through the rules
-(`BattleController.Spatial`, then `Send`). The look of the panels was judged on real renders (`SpatialScreenshotTests`): a canvas shows its
-face towards −z, a Filled image with an amount of 0 drew its whole rectangle, and a panel before the
-battlefield's near edge was hidden by the island's front.
+What starts: the battlefield comes up at 0.9 m wide on a plane 35 cm below the eyes, placed once as far as makes
+its width fill no more than 85 % of the device's horizontal field of view at the nearest edge of its ground
+(1.74 m before the eyes in the simulator), `+z` away from where the head looks. The mouse is used the way a mouse
+is: a button under the ray lights up; pressed on it and released on it, it is pressed once — one press, one
+order; a guard card pressed and carried off is dragged, and the release on a pad deploys it there (the rules
+refuse an illegal place; nothing is spent); the cancel key lets go one thing at a time. A ray has one target: a
+button when one is under it and no pad or gate is nearer along it, else the pad or the gate — so a panel never
+clicks through a pad before it, a pad never clicks through a panel before it, and a card is not dropped on a pad
+behind a panel. While the upgrade, the result or the pause menu is up, the battlefield gets nothing.
 
-What the simulation does **not** exercise: hand tracking, a real room, what a scaled XR rig does on a device.
-Those are the device's.
+A whole battle by the pointer, two ways to set a guard: click a card (it turns jade: chosen), click an empty pad
+— that one click sets the guard there, and the card stays chosen for the next pad (click it again to let the
+choice go); or pick a pad, and in its panel click a guard's name; or press a card, carry the ray to a pad, let
+go. Then *开始潮汐* on the tray; when a wave runs, pick a gate and click *开启* in the rift panel (the row the
+game's own scripted player would open is marked ★); after the wave, click a card; and so on through the fourth
+wave and 断界将 to the result and *再玩一次*. Every order goes through the rules (`BattleController.Spatial`,
+then `Send`). The look of the panels was judged on real renders (`SpatialScreenshotTests`): a canvas shows its
+face towards −z, a Filled image with an amount of 0 drew its whole rectangle, a panel before the battlefield's
+near edge was hidden by the island's front, and with version 7 the tray and the order panel stood before the
+field in the device's narrow field of view (the user's report of 2026-12-02).
 
-Automated: PlayMode tests `XRSimulationPlayModeTests` (2) and `SpatialPlayModeTests` (4): the scene starts the
-game on a head and hands; the contract of spaces on the real objects (markers on pads and gates at four
-places and scales, the ray hits what the eye sees, the head's pose does not change with the place, the panels
-keep a real size, two hands move the battlefield the same at twice the scale); two hands press nothing and a
-hold dropped by a lost hand presses nothing; the Chinese of the panels can be drawn; **a whole battle played
-by hands alone through the fourth wave and 断界将 to the result, and started again** — it asserts that the
-preparation before the Boss and the Boss itself were reached, and logs the outcome. The controller's own
-behaviour is in the EditMode tests of
-`SpatialBattlefieldTests`. Screenshots on demand: `SpatialScreenshotTests` (explicit; it needs a graphics
-device, so it is run without `-nographics`).
+What the simulation does **not** exercise: a real room, a real controller, the device's own field of view and
+picture. Those are the device's.
+
+Automated: PlayMode tests `XRSimulationPlayModeTests` (2) and `SpatialPlayModeTests` (15): the scene starts the
+game on a head; the contract of spaces on the real objects (markers on pads and gates at four places and
+scales, the ray hits what the eye sees, the head's pose does not change with the place, the panels keep a real
+size); **the battlefield is placed once and nothing moves it** (the Station swept with the button down and up,
+the head walked and turned); at the opening only the HUD and the tray are up and no line from the eyes to a
+piece of the field's ground passes through either, both inside the device's field of view; the player walks
+round the field and both come before the eyes, hiding nothing of it; the controller turns and nothing of the
+interface moves; a shake or a nod moves nothing, a clear turn or walk moves only the HUD and the tray; the tray
+stands still under a press and a drag and lets the operation go when the head goes far (the release after it
+deploys nothing); the ray ends where the hits are; a click presses once; a pad and a button on one ray — only
+the nearer is the target, and nothing is dropped through a panel; the cancel key, a lost pointer and lost head
+tracking order nothing; the Chinese of the panels can be drawn; **a whole battle played by one pointer through
+the fourth wave and 断界将 to the result, 再玩一次 and 重新开始 from the pause menu (asked twice)** — it asserts
+that the preparation before the Boss and the Boss itself were reached, that the HUD was the battle's at every
+step, and logs the outcome. The follower itself is in the EditMode tests (`ArFollowerTests`); the controller's
+own behaviour in `SpatialBattlefieldTests`. Screenshots on demand: `SpatialScreenshotTests` (explicit; it needs
+a graphics device, so it is run without `-nographics`, and it does nothing without one).
 
 **The pointer simulation of AR01** (the battle on a simulated pointer and buttons, F9/F10 for the hands)
 is kept for its PlayMode test and is started by `BootEntry.StartGame()` with the XRSimulation mode when
@@ -182,8 +198,9 @@ and exits — it never waits or scans again.
 - **What the user saw with version 6 (2026-12-01, glasses on): the interface swung with the Station, no ray, nothing
   to click.** The log alone had said "controller active, ray valid": a valid pose is not a visible ray, and a
   battlefield that follows the ray until confirmed never stops moving. Since AR03-H3 the game logs its state changes
-  as `[AR] …` lines (placed once, tray fixed, pointer lost, primary down on, click, drag begins / released);
-  a click that reached a button is an `[AR] click` line, nothing less.
+  as `[AR] …` lines (placed once; since AR03-H4 `HUD at … and the tray's place at …`, laid out from the head; pointer
+  lost; primary down on; click; drag begins / released / cancelled); a click that reached a button is an `[AR] click`
+  line, nothing less.
 - **Read the log once, as a whole.** `adb -s <serial> logcat -d -b main -b system -b crash -v threadtime --pid=<pid>`
   gives everything the game's process has logged since it started (the `main` ring buffer is 2 MiB; it held four
   minutes while the game ran). `-Action logcat` does this now. A **stream** (`adb logcat` without `-d`, a
@@ -213,6 +230,14 @@ and exits — it never waits or scans again.
   user presses (on 2026-12-01: the confirm key `KEY_SELECT`, the back key `KEY_BACK`, the directions `KEY_UP` /
   `KEY_DOWN`), and in the app the `[CTRL] key …` lines of the first 90 s (`WatchKeys`). A long `adb shell getevent`
   capture dies with exit 255 after some minutes: read what it wrote.
+- **What the user saw with version 7 (2026-12-02, glasses on) and what it taught**: the battlefield, the ray and the
+  basic interaction were accepted; a large panel stood before the view at the opening, the cards and the start button
+  stayed where they had been put, the wave and the core's life were hard to see. The simulator's wide field of view
+  had hidden all three: the tray and the order panel, fixed at the field's near edge and turned to the head of the
+  placement, stood before the field in the device's narrow view. Since AR03-H4 the tests measure every panel's
+  angles from the head against the device's field of view and the screenshots are rendered through it
+  (`SpatialScreenshotTests`), and the interface follows the head. The runtime of the Station reports an eye buffer of
+  1920 × 1200 per eye; the glasses' real field of view is still not measured.
 
 ## 5. Device preparation — NOT TESTED
 
@@ -220,9 +245,13 @@ Developer options and USB debugging on Station Pro; Max Pro connected to Station
 dialogue accepted on the device; the model, system version and ABI read with `-Action check`; the Rokid
 firmware compared with the SDK's compatibility list; first the probe's APK, then the game's.
 
-## 6. Acceptance list on the device — all NOT TESTED
+## 6. Acceptance list on the device
 
-No Rokid AR Studio has been connected. What each item rests on in the meantime:
+*The table below is the list of AR02 (the hands); its rows about hands, pinch and two-hand gestures are history*
+*(there are no hands in the game since AR03-H2). The current acceptance list is the delivery folder's*
+*`04_测试说明\真机测试反馈表.md` (version 8: group A, thirteen items of this phase, and group B); what each*
+*rests on is in `Docs/AR_STATUS.md`. A Station Pro has been connected since 2026-12-01 (four sessions; the*
+*device's own rows there).* What the old rows rest on in the meantime:
 
 | # | Item | On the device | On the PC |
 |---|---|---|---|

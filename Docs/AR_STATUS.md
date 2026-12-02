@@ -1,26 +1,66 @@
 # AR status
 
-**Current phase: AR03-H3 — the battlefield fixed, the game's own ray (2026-12-01, late night).** With version 6 on the
-device the user saw the battlefield and the whole interface swing with the Station in the hand, never saw a ray, and
-could not click *确认放置*. Three causes, three changes on `fix/ar03-static-battlefield`: the battlefield is placed
-**once** (from the head's steady pose, the bounds and the device's field of view) and nothing moves it after — not the
-ray, not the head, not the tracking coming back, not a new battle; the tray and the one order beside it are put once
-with it and their place, turn and scale are never written again; the ray is the **game's own** (a cyan line and a
-cursor, made on a device as in the simulator, never asleep, never hidden over a panel, drawn from the same pointer
-frame the hits are made with), and the SDK interactor's own visuals are switched off. Version 7 carries it. What a
-Station and the glasses make of it is to be read on the device and confirmed by the user: **DEVICE VERIFIED is not
-claimed.** AR04 has not been started.
+# H4 section text for Docs/AR_STATUS.md (kept in Evidence; inserted by insert_status.py)
+**Current phase: AR03-H4 — the HUD and the tray follow the head (2026-12-02).** With version 7 on the device the
+user, with the glasses on, accepted the battlefield, the ray and the basic interaction, and reported: a large panel
+stood before the view at the opening; the three guard cards and the start button stayed where they had been put, so
+from another side of the field they could not be worked; the wave and the core's life were hard to see; the cards of
+the upgrade are as they should be and stay. Two causes: the tray and the order panel were **fixed** at the
+battlefield's near edge, turned to where the head had been at the placement — before the field in the device's
+narrow field of view (25.8° up and down), and behind the player's back from another side; and the state of the
+battle was on that tray's top row, low and leaning away. Changes on `fix/ar03-adaptive-hud`: the interface follows
+the **head's position and turn** — never the controller, never where the head looks: a **HUD** above the line of
+sight (the wave and the phase, the core's life and its bar, the crystals, the rift energy, the Boss's life), a
+**tray** on the plane of the field before its near edge along the line before the eyes (the guard cards,
+开始潮汐 / 开始决战, 暂停, a hint), both laid out again only when the head has moved more than a dead zone (10 cm,
+10°) and going there in 0.2 s; the pad's panel and the rift panel open where the tray was; **the order panel is
+gone** — 重新开始 is in a pause menu and asks twice; the cards of the upgrade and the result are as the user
+approved them. A ray has one target; a release after a cancel, a loss or a modal orders nothing; nothing moves the
+battlefield (its tests unchanged). Version 8 carries it. What the glasses make of the new layout is to be confirmed
+by the user: **DEVICE VERIFIED is not claimed.** AR04 has not been started.
 
 | | |
 |---|---|
-| Branch | `fix/ar03-static-battlefield` (from `fix/ar03-controller-only` `72cdfcd`). Not merged |
-| Compare with main | https://github.com/lansijian/BeyondSight/compare/main...fix/ar03-static-battlefield (no pull request was made: this machine has no token for the GitHub API) |
-| Commits of the phase | `d0ab301…` the battlefield placed once and never moved; the tray fixed with it; the game's own ray; the tests; `267cb6c…` a string literal repaired in the device source — version 7 is built from it; the documents follow |
+| Branch | `fix/ar03-adaptive-hud` (from `fix/ar03-static-battlefield` `0ee2918`). Not merged |
+| Compare with main | https://github.com/lansijian/BeyondSight/compare/main...fix/ar03-adaptive-hud (no pull request was made: this machine has no token for the GitHub API) |
+| Commits of the phase | `8c228f2fec37dd93bd9458c63cead2df56aaac17` the HUD and the tray follow the head; the pause menu; one target a ray; the hidden panels; the tests; the documents follow |
 | Workspace | `E:\Rokid2027\界隙\BeyondSight-Development` (the only one for the main line); the XR build is made in `E:\Rokid2027\BeyondSight-XRBuild\<commit>` |
-| Delivery | `E:\Rokid2027\BeyondSight-DeviceTest\` — `01_APK\v7_static-pointer-test\BeyondSight-DeviceTest-v7.apk` is the one to test (v6, v5 and v3 stay for comparison); the tools, the texts, the guide and the form; the logs of the device sessions under `05_device_logs\` (`H3` for this one) |
-| Date | 2026-12-01 |
+| Delivery | `E:\Rokid2027\BeyondSight-DeviceTest\` — `01_APK\v8_adaptive-hud\BeyondSight-DeviceTest-v8.apk` is the one to test (v7, v6, v5 and v3 stay for comparison); the tools, the texts, the guide and the form; the logs of the device sessions under `05_device_logs\` (`H4` for this one) |
+| Date | 2026-12-02 |
+
+## AR03-H4 — the HUD and the tray follow the head (2026-12-02)
+
+What the device said of version 7 (the user, with the glasses on): the battlefield, the ray and the basic interaction
+are as they should be; *开局存在一块较大的 UI 遮挡*; *三张守卫卡片及开始战斗按钮固定在初始位置，玩家走到战场其他方向时
+无法方便操作*; *当前潮次、界核血量等战斗信息不容易看到*; the upgrade screen meets the requirement and must stay. Read with the
+code: with version 7 the tray (38 × 9.5 cm) stood 20 cm before the field's near edge, 3 cm above its plane and
+leaning 40° away, and the order panel (20 × 4.6 cm) 17 cm above it — both turned to where the head had been at the
+placement. In the device's field of view the tray's top edge rose over the line to the near edge (it hid the near
+strip of the field) and the order panel stood over the far half; the wave, the core's life, the crystals and the
+rift energy were the tray's top row, seen from 20° below and leaning away. From another side of the table both were
+out of sight. The renders through the device's field of view of 2026-12-02 are what showed each of these; the
+simulator's own wide view never had.
+
+| Item | Status |
+|---|---|
+| **The HUD** (`ArBattleInterface`): 36 × 6.2 cm, 1.0 m before the eyes along their turn and 15 cm above them — its centre 8.5° up, its lower edge 6.7° (above the ring over the core, 4.8° in the render), its upper edge 10.3°, inside the view with the head upright (12.9°). The wave and the phase (*第 n / N 潮 · 整备 / 进行中*, *决战将至*, *决战 · 断界将 n %* with a bar), the core's life and its bar (red under a third), the crystals, the rift energy; the line of hint while the tray is not shown. No button: a ray through it reaches what is behind it. Not shown while the upgrade or the result is up | SIM VERIFIED — its words are the snapshot's at the opening, after a deploy, at every step of a whole battle (the core hurt seen) and after 再玩一次; its angles measured from the head against the device's field of view; three renders through that field (`Evidence/ar03/screenshots/01–03_*_设备视场.png`, not committed) |
+| **The tray**: on the plane the field stands on, 4.5 cm above it (its lower edge clears the plaza by a centimetre), its centre three tenths of the way back from where the horizontal line before the eyes meets the field's ground — at the opening 1.33 m away, so the tray is 0.93 m away, its centre 18° down and its top edge 15.9°, two centimetres under the line to the near edge (14.7°), the same from every side of the field; never nearer than 0.3 m nor farther than 1.1 m; when the line misses the ground, or the eyes are over it, 0.85 m before the eyes and 28.5 cm below them. 38 × 6.9 cm leaning back 30°: the three guard cards, 开始潮汐 / 开始决战, 暂停, a one-line hint. The state of the battle is no longer on it | SIM VERIFIED — no line from the eyes to anything drawn on the field's ground passes through a point of it: at the opening, from five places round the field and from close by; it is under the bottom of the view with the head upright and whole in view with the head tipped ten degrees down; renders |
+| **The follower** (`ArFollower`): the HUD's and the tray's place is made from the head's position and turn (the tracking-space pose, never the ray; the height is taken from the horizontal, so a nod moves nothing) when the head has gone beyond 10 cm or 10° from the pose the last layout was made for, and the panel goes there in 0.2 s. While the button is down or a card is dragged the tray stands still; if the locked head goes beyond twice the dead zone the press or the drag is let go first (the release after it deploys nothing) and the tray follows. While the head is not tracked the last layout stands; at the recovery nothing jumps and the battlefield is not placed again. The controller's turn moves nothing of the interface | EditMode `ArFollowerTests` (5); PlayMode `Follow_…` (3): a shake or a nod moves neither panel by a millimetre; a turn of 40° or a walk of 0.5 m moves both and only them; walking round the field keeps both before the eyes; the tray stands still under a press and a drag |
+| **The pad's panel and the rift panel** (38 × 8.4 cm, leaning 40°) open in the tray's place — the tray steps aside while one is up — turned to the head's turn as it is then, never to the head of the placement; the cancel key or *收起* closes them and the tray is back | SIM VERIFIED — the whole battle (a pad's panel and the rift panel open where the tray was, the tray is back after); `Paused_…` (the cancel key closes the pad's panel); a render |
+| **The pause menu** (28 × 11 cm, where the head is when the game is paused): *继续*; *重新开始*, which asks — the first click changes the button and nothing else, the second begins the battle again through the rules (the new battle is not paused; nothing of the old one is selected). The order panel of versions 6 and 7 is gone | SIM VERIFIED — the whole battle: deploy, pause, restart once (nothing), restart twice (a new battle) |
+| **The cards of the upgrade and the result**: as the user approved them — where the head is when they open, there they stay; their text is cleared when the result comes | kept; SIM VERIFIED as before (the whole battle) |
+| **One target a ray** (`ArBattleInterface.Step`, `SpatialBattlefieldView`): the controller's hover (this frame's ray) → the interface finds the button under the ray → the target is the button when one is under the ray and no pad or gate is nearer along it, else the pad or the gate → only the target acts (the button's press, the controller's click), and the ray ends on it; the view no longer makes the decision twice. A card is not dropped on a pad that stands behind a panel. While the upgrade, the result or the pause menu is up the battlefield gets nothing (`BattlefieldBlocked`: the controller is told so, and `Pick` refuses) | SIM VERIFIED — `Hit_APadAndAButtonOnOneRay_…` (the battlefield moved so that a pad and a button share one ray, each way round), `Paused_…`, the whole battle |
+| **Cancel, loss, modal** (`DropPress`, `CancelCardDrag`): the cancel key lets go of a press too — the release after it is nobody's click; a pointer lost or a head untracked with the button down, a modal opening, the game pausing: the press and the drag are let go and the hologram hidden; the release after any of them orders nothing | SIM VERIFIED — `Cancel_…`, `Static_ALostPointer…`, `Interface_AClickPressesOnce…` |
+| **Hidden panels**: `ArPanel`'s constructor now deactivates its canvas. Until today `Visible = false` in it returned early (the value was already false), so the four panels not shown yet — among them the cards, 54 × 22 cm — stayed active in the hierarchy at the origin where the head was at the start. Nothing hit them (`Hit` asks `_visible`) and from the origin they were edge-on; found by the test of the opening, not on a picture | SIM VERIFIED — `Layout_AtTheOpening_…`: only the HUD and the tray are up |
+| **The words' facing**: `Facing` was first written with the canvas's +z towards the head: every panel showed its back and every word was mirrored — caught by the first render through the device's field of view; nothing else could see it | fixed; seen on the three renders |
+| The tests of the battlefield fixed are the ones of AR03-H3, their strength unchanged (`Static_TheStationTurnsAndTheHeadMoves_TheBattlefieldDoesNot`, the contract test, the EditMode `SpatialBattlefieldTests`); the ones that held the tray fixed are replaced by the `Follow_` tests | — |
+| PC regression of the branch: EditMode 161 of 161; PlayMode 17 of 17 (15 spatial and the 2 of the simulated boot; the screenshot test explicit and not counted); PC Player `Builds\PC\AR03H4` (`8c228f2fec37dd93bd9458c63cead2df56aaac17`); the scripted standard battle at the PC's pace: Victory, `loghash=aa7b506143cf` — the Q197 baseline, the rules unchanged | EDITOR VERIFIED (tests) and a Player run |
+| Staged XR build from `8c228f2fec37dd93bd9458c63cead2df56aaac17`: `0.3.5-adaptive-hud`, versionCode 8, 87,075,171 bytes, sha256 `4b4ee5ba251be5e10f42661b3b97caa8d7beb32a4f9be15659b6dc7619d7b7c2`; the same package, libraries and debug certificate as v7; everything v7 kept | APK BUILT — `E:\Rokid2027\BeyondSight-XRBuild\8c228f2fec37\Builds\Android\device-test\BeyondSight.apk`, and a copy in the delivery folder; installed by `adb install -r` on the Station Pro (the first install time kept). **Its log on the device (12:57, the glasses not attached): RUNTIME VERIFIED** — the boot as in version 7 (`[CAMERA] mode=RokidDevice`, `[HOST] AR performance…`), no exception, `[AR] font BSGameSans made; glyphs so far 480` (from the interface's construction), `[AR] the game's own ray made (line + cursor, Universal Render Pipeline/Unlit) under AppRoot`, `[XR] controller: the SDK interactor ThreeDofRayInteractor active True, 3 renderers switched off`, `[XR] controller active | ray valid`, `[AR] pointer lost (head False, …)` — no glasses: the battlefield waits for the head, as it is made to, so `[AR] battlefield placed once` and `[AR] HUD at … and the tray's place at …` were not there to be read; no `GL_INVALID_OPERATION`. The runtime reports an eye buffer of 1920 × 1200 (16:10): by the 50° diagonal that is about 43° across and 27.8° up and down — the layout was made for the narrower 25.8°; neither is measured. **With the glasses on: NOT TESTED**. |
 
 ## AR03-H3 — the battlefield fixed and the game's own ray (2026-12-01, late night)
+
+*History: AR03-H3 as it stood before the interface followed the head (2026-12-02). Its rows about the tray and the order panel fixed with the battlefield, the panels turned to the head of the placement and the log line `[AR] tray fixed at` are history — AR03-H4 above replaced them. The battlefield placed once and the game's own ray still stand, and the user has since accepted them on the device.*
+
 
 What the device said of version 6 (the user, with the glasses on): turning the Station moved the whole interface; no
 ray was visible; *确认放置* could not be clicked — so the battlefield, which followed the ray until confirmed,
@@ -128,13 +168,16 @@ fixed and tested.
 
 ## Blockers
 
-1. **Version 7 is not verified on the device.** It is the first build with the battlefield placed once, the fixed
-   tray and the game's own ray; whether the ray is seen, whether the tray stands where the eyes find it, whether a
-   click reaches a button — all of it is to be read in the device's log (`[AR] …`) and confirmed by the user with
-   the glasses on. The confirm key (`JoystickButton0`) and the SDK's module were verified by the log of version 6.
+1. **Version 8's layout is not verified on the device.** The user has accepted the battlefield, the ray and the basic
+   interaction of version 7 with the glasses on; what is new in version 8 — nothing before the field at the opening,
+   the HUD read with the head upright, the tray found by tipping the head, both following the player round the field
+   without a shake, the tray still under a press, the panels where the tray was, 重新开始 asked twice — is laid out
+   by angles and renders through the device's field of view and is to be confirmed by the user with the glasses on
+   (the form's group A). The log of version 8 without the glasses says the boot, the module and the ray are as in
+   version 7.
 2. **The official Emulator was not obtained** and the official rig's input modules throw on entering play
    mode in the Editor (matrix, section 10).
-3. **The APK is signed with a debug certificate** (versions 3 to 6 with the same one, so `adb install -r` replaces
+3. **The APK is signed with a debug certificate** (versions 3 to 8 with the same one, so `adb install -r` replaces
    one by the other). Whether the store takes it, and with what key a release is to be signed, is to be read in the
    console after login (the documents of this session could not reach it).
 
@@ -146,17 +189,25 @@ fixed and tested.
 - The PC game is unchanged in behaviour and in its manifest (no XR package; Input System 1.7.0 kept; the
   TextMeshPro package it already had is now used); its screen interface, its shadows and its post-processing are
   what they were.
-- The interface was laid out by renders of the simulator at a field of view of 90°. The field of view of
-  Rokid Max Pro is narrower: the tray sits 30° under the horizon before the eyes, the panels by a pad or a
-  gate keep their size in the view; whether all of it is in view and comfortable on the device is not judged. The
-  ray of a Station starts under the view (the SDK's `ThreeDofRayPose`), where the simulator's starts at the eyes.
+- The interface is laid out by the device's field of view, taken as 44° across and 25.8° up and down (50° diagonal
+  by the specification over 16:9): the HUD's angles, the tray's and every panel's are measured from the head against
+  it in the tests, and the screenshots are rendered through it. The runtime of the Station reports an eye buffer of
+  1920 × 1200 (16:10), by which the same diagonal would be 43° × 27.8°; what the glasses really show is not
+  measured, and whether the sizes and the following are comfortable is for the device test. (Until AR03-H4 the
+  layout was judged on the simulator's 90° — which is how the tray and the order panel came to stand before the
+  field.) The ray of a Station starts under the view (the SDK's `ThreeDofRayPose`), where the simulator's starts at
+  the eyes.
 - The ray is the game's own since AR03-H3; the SDK interactor's visuals are switched off. Nothing is drawn in a
   batch run without a graphics device (a line renderer drawn by the null device crashes Unity): there the end of the
   ray is computed, not drawn, and the test says so.
 - The SDK's 3DoF module puts its own ray to sleep after about ten seconds without a move; the pose is read all the
   same, so the game's ray does not sleep.
 - The battlefield's place is made from the Rokid Max Pro's field of view as 44° across (50° diagonal by the
-  specification): whether the battlefield and the tray stand well for the user's eyes is for the device test.
+  specification): whether the battlefield stands well for the user's eyes is for the device test (the user has
+  accepted it as it is).
+- The HUD is read with the head upright and the tray with the head tipped about ten degrees down: in a field of view
+  this narrow the two are not in view together. When the player's eyes are within half a metre of the field's near
+  edge, or over it, the tray floats 0.85 m before the eyes and may stand over the field.
 - The battlefield cannot be placed again from the interface in this build (`Reanchor()` has no button).
 - Not made: taking over a guard (the rules have no command for it: AR04), plane detection and anchors, a guard's
   range drawn round a placed guard (it is drawn while a card is dragged), the settings of the PC game (display,
@@ -170,7 +221,7 @@ fixed and tested.
 
 ## Next single task
 
-The user's device test of version 7 (`E:\Rokid2027\BeyondSight-DeviceTest\READ_ME_FIRST.md`, the guide and the form
-in `04_测试说明`): the battlefield seen at once without a click, still while the Station turns; the ray seen and
-following; a card clicked, a pad clicked, a drag, a wave started. What it finds decides the next step; AR04 is not
-started.
+The user's device test of version 8 (`E:\Rokid2027\BeyondSight-DeviceTest\READ_ME_FIRST.md`, the guide and the form
+in `04_测试说明`, group A): nothing before the field at the opening; the HUD read with the head upright; the tray
+found by tipping the head; both following round the field without a shake; the tray still under a press; the pad's
+panel where the tray was; 重新开始 asked twice. What it finds decides the next step; AR04 is not started.
