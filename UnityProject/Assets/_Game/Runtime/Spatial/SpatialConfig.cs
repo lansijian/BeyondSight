@@ -47,5 +47,56 @@ namespace BeyondSight.Spatial
 
         /// <summary>A ray reaches this far.</summary>
         public float PickMaxDistance = 6f;
+
+        // ---- the interface follows the head (AR03-H4): the HUD above the eyes, the tray below ----
+
+        /// <summary>
+        /// The field of view of the device, up and down: 50° diagonal over a 16:9 frame is about 25.8°. For the tests
+        /// and the screenshots, which judge what is seen by this and not by the simulator's wide field. Not measured.
+        /// </summary>
+        public float DeviceVerticalFovDegrees = 25.8f;
+
+        /// <summary>
+        /// The HUD's place: this far before the eyes along their turn, this far above them. 15 cm at a metre is 8.5°
+        /// up: its lower edge at 6.7°, clear of the tallest thing on the field — the ring over the core reaches 4.8°
+        /// at the opening (the first renders through the device's field of view, 2026-12-02) — and its upper edge at
+        /// 10.3°, inside the view with the head upright (12.9°).
+        /// </summary>
+        public float HudDistance = 1.0f;
+        public float HudRise = 0.15f;
+
+        /// <summary>
+        /// The tray's place: on the plane the battlefield stands on (TrayRise above it), before the field's near edge
+        /// along the line before the eyes — a board laid before the scene, never one held up in front of it. The tray's
+        /// centre is put at TrayGapShare of the way back from the near edge (three tenths: the nearer the edge, the
+        /// nearer the tray), which keeps its top edge under the line from the eyes to the near edge by three
+        /// centimetres whatever side the player stands on (at the opening the ground is 0.35 m below the eyes and its
+        /// near edge 1.33 m away: the line falls 14.7°, the tray is 0.93 m away, its centre 18° down and its top edge
+        /// 16°; from behind the field the edge is 1.46 m away). Never nearer than TrayNearest nor farther than
+        /// TrayFarthest. When the line before the eyes misses the ground, or the eyes are over it, the tray floats
+        /// TrayDistance before the eyes and TrayDrop below them. Its panel leans back by TrayTilt (0: upright, 90:
+        /// lying face up). TrayRise is its centre's height over the plane: the tray leans back, so its lower edge is
+        /// 3 cm under its centre, and the island's front plaza stands a centimetre over the plane — at 0.5 cm the
+        /// tray's lower edge sank into the plaza (the render of 2026-12-02); at 4.5 cm it clears it by a centimetre.
+        /// </summary>
+        public float TrayGapShare = 0.30f;
+        public float TrayNearest = 0.30f;
+        public float TrayFarthest = 1.10f;
+        public float TrayRise = 0.045f;
+        public float TrayDistance = 0.85f;
+        public float TrayDrop = 0.285f;
+        public float TrayTilt = 30f;
+        /// <summary>The lean of the taller panels that take the tray's place: the pad's panel and the rift panel (8.4 cm tall: leaned 40°, they stand as low in the view as the tray).</summary>
+        public float PanelTilt = 40f;
+
+        /// <summary>
+        /// The HUD and the tray are laid out again only when the head has moved more than this from the pose the last
+        /// layout was made for: so many metres, or so many degrees of turn. A nod does not move them (their height is
+        /// taken from the horizontal, never from where the head looks); a walk or a turn brings them back before the
+        /// eyes, in FollowSeconds.
+        /// </summary>
+        public float FollowDeadZoneMetres = 0.10f;
+        public float FollowDeadZoneDegrees = 10f;
+        public float FollowSeconds = 0.2f;
     }
 }

@@ -230,7 +230,11 @@ namespace BeyondSight.Ar
             rt.localScale = Vector3.one * 0.01f;
             rt.localPosition = Vector3.zero;
             _back = null;
-            Visible = false;
+            // Hidden from the first frame, in the hierarchy too. (Until 2026-12-02 this was `Visible = false`, whose
+            // setter returns early because the value is already false: a panel that had never been shown stayed active
+            // in the hierarchy, at the origin — where the head was at the start. Nothing hit it — Hit asks _visible —
+            // but it was there to be seen and drawn.)
+            _canvas.gameObject.SetActive(false);
         }
 
         public Transform Transform => _canvas.transform;

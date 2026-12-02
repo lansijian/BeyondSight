@@ -28,7 +28,11 @@ namespace BeyondSight.Spatial
         /// <summary>The interface in the room (made in Awake).</summary>
         public Ar.ArBattleInterface Interface { get; private set; }
 
-        /// <summary>True when the interface's panel stood under the ray before the pad behind it: that press is the panel's.</summary>
+        /// <summary>
+        /// True when the ray's one target is a button of the interface: one is under the ray and no pad or gate stands
+        /// nearer along it. It is the interface's own decision (made before any order, from this frame's hover and this
+        /// frame's ray); the controller's click and the ray's end are made from the same one.
+        /// </summary>
         public bool UiTookTheRay { get; private set; }
 
         // the ray, for tests and the overlay
@@ -79,11 +83,13 @@ namespace BeyondSight.Spatial
             Controller.UpdateHover(frame);
             // 2. The interface: the ray against the panels, the button's press, the drag.
             if (Interface != null) Interface.Step(frame, Controller, now);
-            // 3. A panel takes the press only when it is the nearer: a pad before a panel is still picked. A card being
-            //    dragged keeps the press whatever the ray is over now.
-            UiTookTheRay = Interface != null && Interface.UnderRay
-                && (!Controller.Hover.HasValue || Interface.UnderRayDistance <= Controller.HoverDistance);
-            Controller.PointerConsumed = UiTookTheRay || (Interface != null && Interface.DraggingCard);
+            // 3. One ray, one target (AR03-H4): the interface has decided whether a button is the target (it stands under
+            //    the ray and nothing of the battlefield is nearer along it). If so, that press is the button's and no
+            //    pad behind it is picked; else the press is the battlefield's and no button is pressed. A card being
+            //    dragged keeps the press whatever the ray is over now. While the upgrade, the result or the pause menu
+            //    is up, the battlefield gets nothing at all.
+            UiTookTheRay = Interface != null && Interface.UiTookTheRay;
+            Controller.PointerConsumed = UiTookTheRay || (Interface != null && (Interface.DraggingCard || Interface.BattlefieldBlocked));
             Controller.Step(frame, now);
             // 4. The drag's hologram follows the ray (the interface, after the controller's hover).
             if (Interface != null) Interface.LateStep(frame, Controller);
@@ -228,7 +234,8 @@ namespace BeyondSight.Spatial
             Ray ray = p.ToRay();
             float length = float.PositiveInfinity;
             string on = "air";
-            if (Interface.UnderRay) { length = Interface.UnderRayDistance; on = "button " + Interface.HoveredButton; }
+            // The ray ends on its one target: the button that took the ray, else the pad or the gate, else air.
+            if (Interface.UiTookTheRay) { length = Interface.UnderRayDistance; on = "button " + Interface.HoveredButton; }
             else if (Controller.Hover.HasValue) { length = Controller.HoverDistance; on = Controller.Hover.Value.Name; }
             if (float.IsInfinity(length) || length <= 0.001f) length = 2.5f;
             RayEnd = ray.origin + ray.direction * length;
@@ -260,7 +267,7 @@ namespace BeyondSight.Spatial
             PointerState p = Controller.Source != null ? Controller.Source.Frame.Pointer : default;
             _overlay = Controller.Status + " | pointer " + (p.Tracked ? "tracked" : "lost") + (p.RayValid ? " ray" : " no ray") + (p.PrimaryHeld ? " held" : "")
                        + " | hover " + (Controller.Hover.HasValue ? Controller.Hover.Value.Name : "-") + " | ray -> " + RayEndsOn + " " + RayLength.ToString("0.00") + " m"
-                       + (Interface != null ? " | card " + Interface.ArmedCard + (Interface.DraggingCard ? " dragging" : "") + " | tray " + (Interface.TrayFixed ? "fixed" : "-") : "");
+                       + (Interface != null ? " | card " + Interface.ArmedCard + (Interface.DraggingCard ? " dragging" : "") + " | tray " + (Interface.TrayLocked ? "held still" : Interface.TrayFollow.Moving ? "following" : "before the eyes") : "");
             GUI.Label(new Rect(12f, 12f, 1100f, 24f), _overlay);
         }
 #endif

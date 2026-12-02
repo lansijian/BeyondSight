@@ -28,8 +28,8 @@ namespace BeyondSight.XR.Editor
     {
         public const string ScenePath = "Assets/_Game/Scenes/XRLaunch.unity";
         public const string PackageName = "com.beyondsight.game";
-        public const string VersionName = "0.3.4-static-pointer-test";
-        public const int VersionCode = 7;
+        public const string VersionName = "0.3.5-adaptive-hud";
+        public const int VersionCode = 8;
         /// <summary>The SDK's own switch between its two native libraries (com.rokid.xr.unity Runtime/ApiConstants.cs).</summary>
         public const string RokidOpenXRDefine = "USE_ROKID_OPENXR";
         /// <summary>What the spatial markers are drawn with (SpatialBattlefieldView.MakeMaterials).</summary>

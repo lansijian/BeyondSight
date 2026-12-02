@@ -1,11 +1,12 @@
-// Screenshots of the spatial game for the device-test folder (AR03, 2026-12-01). On demand only: an explicit
-// PlayMode test that renders the head camera into a file. It needs a graphics device, so it is run without
-// -nographics:
+// Screenshots of the spatial game for the device-test folder (AR03, 2026-12-01; the device's field of view since
+// AR03-H4, 2026-12-02). On demand only: an explicit PlayMode test that renders the head camera into a file. It needs
+// a graphics device, so it is run without -nographics:
 //
 //   Unity.exe -batchmode -projectPath <UnityProject> -runTests -testPlatform PlayMode
 //              -testFilter BeyondSight.Tests.SpatialScreenshotTests -testResults <xml> -logFile <log>
 //
-// The files are what the SIMULATOR shows — never a device. They go to Evidence/ar03/screenshots/.
+// The files are what the SIMULATOR shows through the DEVICE's field of view (25.8° up and down, 44° across, 16:9) —
+// never a device's own picture. They go to Evidence/ar03/screenshots/.
 using System.Collections;
 using System.IO;
 using NUnit.Framework;
@@ -112,20 +113,27 @@ namespace BeyondSight.Tests
         void Shoot(string name)
         {
             Camera camera = LaunchContext.Camera;
-            var target = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32);
+            // The device's field of view (SpatialConfig: 25.8° up and down, 44° across, over 16:9) — not the simulator's
+            // wide one: what is seen here is what the Rokid Max Pro shows (AR03-H4). The simulator's own is put back.
+            var config = new SpatialConfig();
+            float simulatorFov = camera.fieldOfView;
+            camera.fieldOfView = config.DeviceVerticalFovDegrees;
+            const int width = 1280, height = 720;
+            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
             var old = camera.targetTexture;
             camera.targetTexture = target;
             camera.Render();
             camera.targetTexture = old;
+            camera.fieldOfView = simulatorFov;
             RenderTexture.active = target;
-            var image = new Texture2D(2560, 1440, TextureFormat.RGB24, false);
-            image.ReadPixels(new Rect(0, 0, 2560, 1440), 0, 0);
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             image.Apply();
             RenderTexture.active = null;
             string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Evidence", "ar03", "screenshots"));
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), image.EncodeToPNG());
-            Debug.Log("[SCREENSHOT] " + Path.Combine(folder, name + ".png"));
+            Debug.Log("[SCREENSHOT] " + Path.Combine(folder, name + ".png") + " (" + width + "x" + height + ", " + config.DeviceVerticalFovDegrees.ToString("0.0") + "° up and down: the device's field of view)");
             Object.Destroy(image);
             target.Release();
             Object.Destroy(target);
@@ -134,32 +142,39 @@ namespace BeyondSight.Tests
         [UnityTest, Timeout(300000)]
         public IEnumerator Screenshots_OfTheSimulator()
         {
-            for (int i = 0; i < 30 && _view.Controller.State != PlacementState.Placed; i++) yield return null;
-            // 1. The placement: the battlefield follows the hand's ray to a spot on the table; the orders are low before the eyes.
+            // Nothing is drawn without a graphics device (a batch run has none): then there is no picture to take, and
+            // a file of nothing must not be written over a real one.
+            if (!SpatialBattlefieldView.LinesDraw) { Debug.Log("[SCREENSHOT] skipped: no graphics device, nothing to render"); yield break; }
+            // Placed once by itself (AR03-H3); the HUD and the tray laid out from the head (AR03-H4).
+            float until = Time.realtimeSinceStartup + 8f;
+            while (_view.Controller.State != PlacementState.Placed && Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(_view.Controller.State, Is.EqualTo(PlacementState.Placed), "placed once by itself");
             HeadPoseState head = LaunchContext.SpatialInput.Frame.Head;
-            Vector3 forward = head.Rotation * Vector3.forward; forward.y = 0f; forward = forward.normalized;
-            Vector3 spot = head.Position + forward * 1.0f + Vector3.down * SpatialConfig.PlacementPlane;
-            yield return Aim(spot);
-            yield return null;
-            Shoot("01_放置战场_模拟器");
-
-            // 2. Placed, two guards set by hand, the console and a pad's panel open.
-            for (int i = 0; i < 600 && _view.Controller.State != PlacementState.Placed; i++) yield return null;   // placed once by itself (AR03-H3)
-            yield return Pick(true, 0);
-            yield return Press("Context", "deploy0");
-            yield return Pick(true, 4);
-            yield return Press("Context", "deploy1");
-            yield return Pick(true, 2);
             for (int i = 0; i < 6; i++) yield return null;
-            Shoot("02_布防_模拟器");
 
-            // 3. A wave with a rift panel open on the left gate.
-            yield return Aim(_view.Controller.Space.LocalToWorld(SpatialTarget.Pad(3)) + Vector3.up * 0.05f);
-            yield return Press("Console", "start");
-            yield return Pick(false, 0);
-            for (int i = 0; i < 20; i++) yield return null;
-            Shoot("03_潮汐与裂隙_模拟器");
+            // 1. The opening, head upright: the HUD over the top of the view, the battlefield under it, nothing before
+            //    the field. (The tray is under the bottom of the view here: it is looked down at — the second picture.)
+            Vector3 centre = _view.Controller.Space.LocalToWorld(Vector3.zero);
+            yield return Aim(centre);
+            for (int i = 0; i < 4; i++) yield return null;
+            Shoot("01_开局_设备视场");
 
+            // 2. The head tipped nine degrees down (a positive pitch about x), as one does to work the tray: the tray at
+            //    the bottom of the view, the field above it, the ray on a card. (The simulator's driver, which moves the
+            //    camera, stands back in a test: the head is written to the buffer for the game, and to the camera here.)
+            _buf.SetHead(head.Position, Quaternion.Euler(9f, 0f, 0f), Time.timeAsDouble);
+            LaunchContext.Camera.transform.localRotation = Quaternion.Euler(9f, 0f, 0f);
+            yield return null; yield return null;
+            yield return Aim(_ui.Button("Console", "card1").Centre(_ui.Root));
+            for (int i = 0; i < 4; i++) yield return null;
+            Shoot("02_托盘_设备视场");
+
+            // 3. A pad is picked: its panel opens where the tray was (the tray steps aside), and covers nothing of the field.
+            yield return Pick(true, 4);
+            for (int i = 0; i < 6; i++) yield return null;
+            Shoot("03_塔位面板_设备视场");
+            _buf.SetHead(head.Position, head.Rotation, Time.timeAsDouble);
+            LaunchContext.Camera.transform.localRotation = head.Rotation;
         }
     }
 }

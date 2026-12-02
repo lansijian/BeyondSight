@@ -2,6 +2,7 @@
 // and moves the battlefield, each fed made-up frames. These say how the code behaves, not what Rokid
 // AR Studio does.
 using System.Collections.Generic;
+using BeyondSight.Ar;
 using BeyondSight.Boot;
 using BeyondSight.Core.Rules;
 using BeyondSight.Spatial;
@@ -412,6 +413,150 @@ namespace BeyondSight.Tests
                 Step(0.016);
                 Assert.That(_c.Hover.HasValue && !_c.Hover.Value.IsPad && _c.Hover.Value.Index == i, Is.True, "gate " + i);
             }
+        }
+    }
+
+    /// <summary>
+    /// The follower of the HUD and of the tray (AR03-H4): a panel that follows the head's position and turn beyond a
+    /// dead zone, smoothly, and stands still while it is locked — fed made-up head poses and steps of time.
+    /// </summary>
+    public class ArFollowerTests
+    {
+        static HeadPoseState Head(Vector3 at, float yaw, bool tracked = true)
+            => new HeadPoseState { Position = at, Rotation = Quaternion.Euler(0f, yaw, 0f), Tracked = tracked, Tracking = tracked ? TrackingState.Tracking : TrackingState.Lost };
+
+        // Where a panel goes for a head pose: one metre before the eyes along their turn, a little above them.
+        static Vector3 Where(HeadPoseState head) => head.Position + ArFollower.Flat(head) * 1.0f + Vector3.up * 0.1f;
+        static Quaternion Turn(HeadPoseState head) => Quaternion.LookRotation(-ArFollower.Flat(head), Vector3.up);
+
+        readonly SpatialConfig _config = new SpatialConfig();
+
+        [Test]
+        public void TheHeadSTurnIsItsForwardFlattened_AndLookingStraightDownItIsWhereTheTopOfTheHeadPoints()
+        {
+            Assert.That(ArFollower.Yaw(Head(Vector3.zero, 30f)), Is.EqualTo(30f).Within(0.01f));
+            Assert.That(ArFollower.Yaw(Head(Vector3.zero, -170f)), Is.EqualTo(-170f).Within(0.01f));
+            // A nod changes nothing of the forward.
+            HeadPoseState nodded = new HeadPoseState { Position = Vector3.zero, Rotation = Quaternion.Euler(-35f, 90f, 0f), Tracked = true };
+            Assert.That(Vector3.Distance(ArFollower.Flat(nodded), ArFollower.Flat(Head(Vector3.zero, 90f))), Is.LessThan(1e-6f));
+            // Looking straight down (a positive pitch about x looks down), or straight up, from a head that faced +z:
+            // the forward is vertical; the turn is still +z — the head has not turned round.
+            HeadPoseState down = new HeadPoseState { Position = Vector3.zero, Rotation = Quaternion.Euler(90f, 0f, 0f), Tracked = true };
+            HeadPoseState up = new HeadPoseState { Position = Vector3.zero, Rotation = Quaternion.Euler(-90f, 0f, 0f), Tracked = true };
+            Assert.That(Vector3.Dot(ArFollower.Flat(down), Vector3.forward), Is.GreaterThan(0.99f));
+            Assert.That(Vector3.Dot(ArFollower.Flat(up), Vector3.forward), Is.GreaterThan(0.99f));
+            HeadPoseState downTurned = new HeadPoseState { Position = Vector3.zero, Rotation = Quaternion.Euler(90f, 120f, 0f), Tracked = true };
+            Assert.That(Vector3.Dot(ArFollower.Flat(downTurned), Head(Vector3.zero, 120f).Rotation * Vector3.forward), Is.GreaterThan(0.99f));
+        }
+
+        [Test]
+        public void TheFirstLayoutIsWhereTheHeadIs_AndASmallMoveChangesNothing()
+        {
+            var follower = new ArFollower();
+            HeadPoseState home = Head(new Vector3(0f, 1.6f, 0f), 0f);
+            Assert.That(follower.Step(home, _config, 0.016f, Where, Turn, true), Is.False);
+            Assert.That(follower.Position, Is.EqualTo(Where(home)), "laid out at once before the eyes");
+            Assert.That(Quaternion.Angle(follower.Rotation, Turn(home)), Is.LessThan(0.001f));
+            Assert.That(follower.Moving, Is.False, "and not on its way anywhere");
+
+            // Inside the dead zone — nine centimetres, nine degrees — the place is not even made again.
+            for (int i = 1; i <= 9; i++)
+            {
+                HeadPoseState near = Head(new Vector3(0.01f * i, 1.6f, 0f), i * 1f);
+                follower.Step(near, _config, 0.5f, Where, Turn, true);
+            }
+            Assert.That(follower.Position, Is.EqualTo(Where(home)), "a small move of the head moves nothing");
+            Assert.That(Quaternion.Angle(follower.Rotation, Turn(home)), Is.LessThan(0.001f));
+            Assert.That(follower.Moving, Is.False);
+        }
+
+        [Test]
+        public void AClearTurnOrWalk_BringsThePanelBeforeTheEyesAgain_Smoothly_InAboutFollowSeconds()
+        {
+            var follower = new ArFollower();
+            HeadPoseState home = Head(new Vector3(0f, 1.6f, 0f), 0f);
+            follower.Step(home, _config, 0.016f, Where, Turn, true);
+
+            // Turned forty degrees.
+            HeadPoseState turned = Head(new Vector3(0f, 1.6f, 0f), 40f);
+            follower.Step(turned, _config, 0.016f, Where, Turn, true);
+            Assert.That(follower.Moving, Is.True, "on its way");
+            Assert.That(Vector3.Distance(follower.Position, Where(turned)), Is.GreaterThan(0.3f), "not there at once: it does not jump");
+            // After the smoothing time it is most of the way (an exponential approach: 63% after its constant); after
+            // three times that, there.
+            float dt = 1f / 90f;
+            for (float t = 0f; t < _config.FollowSeconds; t += dt) follower.Step(turned, _config, dt, Where, Turn, true);
+            Assert.That(Vector3.Distance(follower.Position, Where(turned)), Is.LessThan(0.28f), "most of the way after FollowSeconds");
+            for (float t = 0f; t < _config.FollowSeconds * 2f; t += dt) follower.Step(turned, _config, dt, Where, Turn, true);
+            Assert.That(Vector3.Distance(follower.Position, Where(turned)), Is.LessThan(0.05f), "there after three FollowSeconds (95% of an exponential approach)");
+            Assert.That(Quaternion.Angle(follower.Rotation, Turn(turned)), Is.LessThan(3f));
+            // Six times the constant on: within two millimetres, and it says it is still.
+            for (float t = 0f; t < _config.FollowSeconds * 3f; t += dt) follower.Step(turned, _config, dt, Where, Turn, true);
+            Assert.That(follower.Moving, Is.False, "and still");
+
+            // Walked half a metre sideways: the panel comes the same half metre.
+            HeadPoseState walked = Head(new Vector3(-0.5f, 1.6f, 0.2f), 40f);
+            for (float t = 0f; t < _config.FollowSeconds * 6f; t += dt) follower.Step(walked, _config, dt, Where, Turn, true);
+            Assert.That(Vector3.Distance(follower.Position, Where(walked)), Is.LessThan(0.003f), "before the eyes where the head is now");
+            Assert.That(follower.Position.x, Is.EqualTo(Where(turned).x - 0.5f).Within(0.01f), "it came the half metre");
+
+            // A nod tips the head thirty degrees down: the turn is the same, the place is the same.
+            HeadPoseState nodded = new HeadPoseState { Position = walked.Position, Rotation = Quaternion.Euler(-30f, 40f, 0f), Tracked = true };
+            for (float t = 0f; t < 1f; t += dt) follower.Step(nodded, _config, dt, Where, Turn, true);
+            Assert.That(Where(nodded), Is.EqualTo(Where(walked)), "the place for a nodded head is the same place: the height is taken from the horizontal");
+            Assert.That(Quaternion.Angle(Turn(nodded), Turn(walked)), Is.LessThan(0.001f), "and so is the facing");
+            Assert.That(Vector3.Distance(follower.Position, Where(walked)), Is.LessThan(0.002f), "a nod moves nothing");
+            Assert.That(follower.Moving, Is.False);
+        }
+
+        [Test]
+        public void WhileLocked_ThePanelStandsStill_AndSaysWhenTheHeadHasGoneFar()
+        {
+            var follower = new ArFollower();
+            HeadPoseState home = Head(new Vector3(0f, 1.6f, 0f), 0f);
+            follower.Step(home, _config, 0.016f, Where, Turn, true);
+            follower.Locked = true;
+
+            // The head turns beyond the dead zone, but not twice it: the panel stands still and says nothing.
+            HeadPoseState aLittle = Head(home.Position, 15f);
+            for (int i = 0; i < 60; i++) Assert.That(follower.Step(aLittle, _config, 1f / 60f, Where, Turn, true), Is.False, "fifteen degrees is not far");
+            Assert.That(follower.Position, Is.EqualTo(Where(home)), "the locked panel stands still");
+            Assert.That(follower.Moving, Is.False);
+
+            // Beyond twice the dead zone — a clear turn of forty degrees, or a walk of a metre — it says so.
+            Assert.That(follower.Step(Head(home.Position, 40f), _config, 1f / 60f, Where, Turn, true), Is.True, "a clear turn away with the button down");
+            Assert.That(follower.Step(Head(home.Position + Vector3.back, 0f), _config, 1f / 60f, Where, Turn, true), Is.True, "a clear walk away with the button down");
+            Assert.That(follower.Position, Is.EqualTo(Where(home)), "and still it has not moved: the caller lets the operation go first");
+
+            // Unlocked, it goes to where the head is.
+            HeadPoseState far = Head(home.Position + Vector3.back, 0f);
+            follower.Locked = false;
+            for (int i = 0; i < 180; i++) follower.Step(far, _config, 1f / 60f, Where, Turn, true);
+            Assert.That(Vector3.Distance(follower.Position, Where(far)), Is.LessThan(0.003f));
+        }
+
+        [Test]
+        public void WhileTheHeadIsNotTracked_NothingMoves_AndNothingJumpsWhenItIsBack()
+        {
+            var follower = new ArFollower();
+            HeadPoseState home = Head(new Vector3(0f, 1.6f, 0f), 0f);
+            follower.Step(home, _config, 0.016f, Where, Turn, true);
+
+            // The pose that arrives while nothing is tracked means nothing: the panel keeps the last good layout.
+            HeadPoseState nonsense = Head(home.Position + new Vector3(2f, 0f, -3f), 150f, false);
+            for (int i = 0; i < 120; i++) follower.Step(nonsense, _config, 1f / 60f, Where, Turn, false);
+            Assert.That(follower.Position, Is.EqualTo(Where(home)), "the last good layout stands");
+            Assert.That(follower.Moving, Is.False, "and nothing is on its way");
+
+            // The tracking is back where the head really is: no jump, nothing moves.
+            for (int i = 0; i < 60; i++) follower.Step(home, _config, 1f / 60f, Where, Turn, true);
+            Assert.That(follower.Position, Is.EqualTo(Where(home)), "no jump at the recovery");
+
+            // The tracking is back and the head really is elsewhere: the panel follows, smoothly (it is on its way first).
+            HeadPoseState elsewhere = Head(home.Position + new Vector3(0f, 0f, -1f), 0f);
+            Assert.That(follower.Step(elsewhere, _config, 1f / 60f, Where, Turn, true), Is.False);
+            Assert.That(follower.Moving, Is.True, "on its way, not jumped");
+            Assert.That(Vector3.Distance(follower.Position, Where(home)), Is.LessThan(0.1f), "and it has barely left");
         }
     }
 }
