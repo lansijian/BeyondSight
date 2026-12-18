@@ -222,10 +222,13 @@ def build_rocks():
     # BS_FAR_OLDPEAKS=1 builds the skyline as it was until Q155 (stacked frustums: stratified()), for a side-by-side.
     old_peaks = os.environ.get("BS_FAR_OLDPEAKS") == "1"
     for i, (cx, cz, r, tiers, seed) in enumerate(PEAKS):
+        # Broaden the distant skyline slightly so the battlefield reads as a floating realm, not an isolated arena.
+        # The profile and heights stay intact, leaving the playable island and sightlines unchanged.
+        skyline_r = r * 1.10
         if old_peaks:
-            stratified(m, cx, Z0 + cz, r, tiers, seed)
+            stratified(m, cx, Z0 + cz, skyline_r, tiers, seed)
         else:
-            tops, foots = peak(m, cx, Z0 + cz, r, tiers, seed)     # the skyline: ragged peaks since Q156 (stratified() until Q155)
+            tops, foots = peak(m, cx, Z0 + cz, skyline_r, tiers, seed)     # the skyline: ragged peaks since Q156 (stratified() until Q155)
             if not NO_FAR_PINES:
                 PEAK_PINES.append((seed, cx, dict(FALLS).get(i, 0.0), tops, foots))
     for cx, cz, r, tiers, seed in SIDE_ROCKS:

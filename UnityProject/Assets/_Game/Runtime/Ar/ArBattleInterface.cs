@@ -779,7 +779,7 @@ namespace BeyondSight.Ar
                 return "点击卡片再点塔位部署 · 或把卡片拖到塔位 · 然后开始潮汐";
             if (s.Phase == RunPhase.Prep && NoGuards(s) && s.Crystals < 35) return "晶石不足 · 开始下一潮赢回晶石";
             if (s.Phase == RunPhase.Prep) return "整备 · 寒霜减速配合震弩聚敌 · 开始潮汐后可开门";
-            if (s.Phase == RunPhase.Wave) return s.LinkActive ? "裂隙已开 · 敌人正被改道" : s.BossActive ? "断界将免疫 · 外门送走随从破盾" : s.Wave <= 1 ? "第一潮先试伏击 · 送入另一条路的内门并定身" : s.Wave == 2 ? "聚敌 · 跨路送到外门，配合寒霜与震弩" : "内门回流争取时间 · 每敌限一次";
+            if (s.Phase == RunPhase.Wave) return s.LinkActive ? "潮汐裂隙已开 · 敌人正在传送" : s.BossActive ? "断界将免疫 · 外门送走随从破盾" : "裂隙已闭 · 手动选择六门改道";
             return " ";
         }
 

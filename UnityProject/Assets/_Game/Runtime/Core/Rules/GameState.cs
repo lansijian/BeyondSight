@@ -790,6 +790,7 @@ namespace BeyondSight.Core.Rules
                 _coreShieldCharges = CoreShieldsPerWave;
                 _nextRegenAt = Time + Config.riftRegenIntervalS;
                 StartBossBattle();
+                OpenWaveRift(BossLane);
                 Log.Add(Time, EventType.WaveStarted, "the " + Config.boss.name + "'s wave");
                 return true;
             }
@@ -802,8 +803,33 @@ namespace BeyondSight.Core.Rules
             BuildSpawnQueue(Config.waves[WaveIndex - 1]);
             _nextSpawnAt = Time + Config.firstSpawnDelayS;
             _nextRegenAt = Time + Config.riftRegenIntervalS;
+            OpenWaveRift((WaveIndex - 1) % 3);
             Log.Add(Time, EventType.WaveStarted, "wave " + WaveIndex + " enemies=" + _spawnQueue.Count);
             return true;
+        }
+
+        /// <summary>Each tide begins with a free, short rift opening so enemy transport is part of the first encounter.</summary>
+        void OpenWaveRift(int lane)
+        {
+            int entry = Battlefield.Entries[lane < 0 ? 0 : lane % Battlefield.Entries.Length];
+            int exit = -1;
+            for (int i = 0; i < LinkCount; i++)
+            {
+                GetLink(i, out int candidateEntry, out int candidateExit);
+                if (candidateEntry == entry && candidateExit >= 0 && IsLinkAllowed(candidateEntry, candidateExit))
+                { exit = candidateExit; break; }
+            }
+            if (exit < 0) return;
+            ActiveEntry = entry;
+            ActiveExit = exit;
+            LinkSerial++;
+            LinkActive = true;
+            LinkActiveUntil = Time + Config.riftDurationS;
+            LinkReadyAt = Time + Config.riftCooldownS;
+            RiftEntryPreview = RiftExitPreview = -1;
+            Log.Add(Time, EventType.RiftActivated,
+                Battlefield.Nodes[entry].name + ">" + Battlefield.Nodes[exit].name +
+                " serial=" + LinkSerial + " wave opening, no energy cost, " + Config.riftDurationS + "s");
         }
 
         // ------------------------------------------------------------------ choosing an upgrade (2026-11-27)
