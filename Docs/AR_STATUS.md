@@ -1,5 +1,5 @@
-## 50°俯视方向修正版 · 2026-12-18 · 构建中
-修正空间战场放置的旋转链路。原配置虽写 45°，`BattlefieldSpace.Set` 只保留 yaw，导致设备仍接近平视。现在保留控制器提供的俯视旋转，并将默认俯视角改为 50°。上一版 0.9.4-overhead-50（14）暴露底座背面，原因是俯视符号反向。本次改为面向玩家的 −50°俯视，版本提升为 0.9.4-overhead-50-front（15）。XR 构建 0 错误、16 警告，SHA-256 `8e0d65e07475ad03d2c0a38a51a7ece2bc0614370a18797260f320abed884f9c`。已覆盖安装并启动于 Station Pro，OpenXR 到达 FOCUSED，日志无致命或 Unity 异常。APK 与日志在 `BeyondSight-DeviceTest/Competition_V1.0/01_APK/ReleaseCandidate_Overhead50`。平台上传路径已确认为 Rokid Open Platform 的 AR Studio Store，正式提交仍需正式签名、账号认证和平台审核信息，步骤见 `Docs/ROKID_PLATFORM_PUBLISHING.md`。
+## 50°俯视方向修正版 · 2026-12-18 · APK BUILT / DEVICE VERIFIED
+修正空间战场放置的旋转链路。原配置虽写 45°，`BattlefieldSpace.Set` 只保留 yaw，导致设备仍接近平视。现在保留控制器提供的俯视旋转，并将默认俯视角改为 50°。上一版 0.9.4-overhead-50（14）暴露底座背面，原因是俯视符号反向。本次改为面向玩家的 −50°俯视，版本提升为 0.9.4-overhead-50-front（15）。XR 构建 0 错误、16 警告，SHA-256 `bcc894711c72e4243259461943231775c2eb5dcc80d20cceda7e7674b94c9a18`。已覆盖安装并启动于 Station Pro，OpenXR 到达 FOCUSED，日志无致命或 Unity 异常。APK 与日志在 `BeyondSight-DeviceTest/Competition_V1.0/01_APK/ReleaseCandidate_Overhead50_Front`。XR 构建 0 错误、16 警告，SHA-256 `8e0d65e07475ad03d2c0a38a51a7ece2bc0614370a18797260f320abed884f9c`。已覆盖安装并启动于 Station Pro，OpenXR 到达 FOCUSED，日志无致命或 Unity 异常。APK 与日志在 `BeyondSight-DeviceTest/Competition_V1.0/01_APK/ReleaseCandidate_Overhead50`。平台上传路径已确认为 Rokid Open Platform 的 AR Studio Store，正式提交仍需正式签名、账号认证和平台审核信息，步骤见 `Docs/ROKID_PLATFORM_PUBLISHING.md`。
 
 ---
 ## 自动裂隙与战斗数值 Test5 · 2026-12-18 · APK BUILT / DEVICE VERIFIED
