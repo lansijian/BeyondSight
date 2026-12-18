@@ -1,5 +1,5 @@
-## 7°视角修正版 · 2026-12-18 · 构建中
-用户反馈 20°仍偏高，现将保持正面朝向的 AR 战场俯视角调为 7°。版本提升为 0.9.6-overhead-7-front（17），待构建并覆盖 Station Pro。
+## 7°视角修正版 · 2026-12-18 · APK BUILT / DEVICE VERIFIED
+用户反馈 20°仍偏高，现将保持正面朝向的 AR 战场俯视角调为 7°。版本提升为 0.9.6-overhead-7-front（17）。XR 构建 0 错误、16 警告，SHA-256 `5a44dcd86910875aef66f39ff17c9f8a5c1f3d59aff707b10dd9807b222b149f`。已覆盖安装并启动于 Station Pro，OpenXR 到达 FOCUSED，日志无致命或 Unity 异常。APK 与日志在 `BeyondSight-DeviceTest/Competition_V1.0/01_APK/ReleaseCandidate_Overhead7_Front`。
 
 ---
 ## 20°视角修正版 · 2026-12-18 · APK BUILT / DEVICE VERIFIED
