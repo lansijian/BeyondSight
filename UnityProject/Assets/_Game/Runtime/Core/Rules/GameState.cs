@@ -105,6 +105,7 @@ namespace BeyondSight.Core.Rules
         public bool LinkActive;
         public float LinkActiveUntil;
         public float LinkReadyAt = -999f;
+        float _nextAutoRiftAt = -1f;
 
         // ---- rift chart (2026-11-27): the links the wave allows ----
         // One exit per outer gate, rolled for one wave from the run's seed when the prep before it begins (and for
@@ -688,66 +689,17 @@ namespace BeyondSight.Core.Rules
 
         private bool CmdSelectRiftEntry(GameCommand cmd)
         {
-            if (Result != RunResult.Running) return Reject("run finished");
-            if (Phase != RunPhase.Wave) return Reject("rift usable only during battle");
-            if (cmd.payloadA < 0 || cmd.payloadA >= Battlefield.Nodes.Length) return Reject("node out of range");
-            if (!Returns && !Battlefield.IsEntry(cmd.payloadA)) return Reject("not an entry gate: " + Battlefield.Nodes[cmd.payloadA].name);
-            if (LinkActive) return Reject("link already active");
-            RiftEntryPreview = cmd.payloadA;
-            RiftExitPreview = -1;
-            Log.Add(Time, EventType.RiftEntrySelected, Battlefield.Nodes[cmd.payloadA].name);
-            return true;
+            return Reject("rift routes are selected automatically during battle");
         }
 
         private bool CmdSelectRiftExit(GameCommand cmd)
         {
-            if (RiftEntryPreview < 0) return Reject("select entry first");
-            if (LinkActive) return Reject("link already active");
-            if (cmd.payloadA < 0 || cmd.payloadA >= Battlefield.Nodes.Length) return Reject("node out of range");
-            if (!Battlefield.IsExit(cmd.payloadA) && !IsLinkAllowed(RiftEntryPreview, cmd.payloadA)) return Reject("not an exit gate: " + Battlefield.Nodes[cmd.payloadA].name);
-            RiftExitPreview = cmd.payloadA;
-            bool legal = IsLinkAllowed(RiftEntryPreview, cmd.payloadA);
-            Log.Add(Time, EventType.RiftExitSelected,
-                Battlefield.Nodes[RiftEntryPreview].name + ">" + Battlefield.Nodes[cmd.payloadA].name +
-                (legal ? " (legal)" : " (ILLEGAL pair)"));
-            return true;
+            return Reject("rift routes are selected automatically during battle");
         }
 
         private bool CmdActivateRift(GameCommand cmd)
         {
-            if (Result != RunResult.Running) return Reject("run finished");
-            if (Phase != RunPhase.Wave) return Reject("rift usable only during battle");
-            if (RiftEntryPreview < 0 || RiftExitPreview < 0) return Reject("incomplete link selection");
-            if (!IsLinkAllowed(RiftEntryPreview, RiftExitPreview))
-                return Reject("illegal directed pair " + Battlefield.Nodes[RiftEntryPreview].name + ">" + Battlefield.Nodes[RiftExitPreview].name);
-            if (LinkActive) return Reject("link already active");
-            if (Time < LinkReadyAt) return Reject("rift on cooldown");
-            int cost = LinkCost(RiftEntryPreview);
-            if (RiftEnergy < cost) return Reject("not enough rift energy");
-            RiftEnergy -= cost;
-            ActiveEntry = RiftEntryPreview;
-            ActiveExit = RiftExitPreview;
-            LinkSerial++;
-            LinkActive = true;
-            LinkActiveUntil = Time + Config.riftDurationS;
-            LinkReadyAt = Time + Config.riftCooldownS;
-            RiftEntryPreview = -1;
-            RiftExitPreview = -1;
-            Log.Add(Time, EventType.RiftActivated,
-                Battlefield.Nodes[ActiveEntry].name + ">" + Battlefield.Nodes[ActiveExit].name +
-                " serial=" + LinkSerial + " -" + cost + " energy, " + Config.riftDurationS + "s, cd " + Config.riftCooldownS + "s");
-            // 长联 (U22, since 2026-11-27): the link draws in at once the units walking up to its entry, this close to
-            // it; the rest walk through while it stays open.
-            if (HasUpgrade(22))
-                for (int i = Enemies.Count - 1; i >= 0; i--)
-                {
-                    var e = Enemies[i];
-                    if (!CanTravel(e, ActiveEntry) || e.visitedLinkSerial == LinkSerial) continue;
-                    var entry = Battlefield.Nodes[ActiveEntry];
-                    if (e.lane == entry.lane && e.traveled <= entry.s && e.traveled >= entry.s - LinkInhaleRange)
-                        Carry(e, ActiveEntry, ActiveExit, LinkSerial);
-                }
-            return true;
+            return Reject("rifts open automatically during battle");
         }
 
         /// <summary>
@@ -827,6 +779,7 @@ namespace BeyondSight.Core.Rules
             LinkActive = true;
             LinkActiveUntil = Time + Config.riftDurationS;
             LinkReadyAt = Time + Config.riftCooldownS;
+            _nextAutoRiftAt = Time + Config.riftDurationS + 1.5f + (float)_rng.NextDouble() * 2.1f;
             RiftEntryPreview = RiftExitPreview = -1;
             Log.Add(Time, EventType.RiftActivated,
                 Battlefield.Nodes[entry].name + ">" + Battlefield.Nodes[exit].name +
@@ -1058,6 +1011,9 @@ namespace BeyondSight.Core.Rules
                 Log.Add(Time, EventType.RiftClosed, "serial=" + LinkSerial);
             }
 
+            if (Phase == RunPhase.Wave && !LinkActive && Time >= _nextAutoRiftAt)
+                TryOpenAutomaticRift();
+
             // rift energy regen: battle time only, paused/prep does not accumulate (GDD §05)
             if (Phase == RunPhase.Wave && _nextRegenAt >= 0f && Time >= _nextRegenAt)
             {
@@ -1088,6 +1044,46 @@ namespace BeyondSight.Core.Rules
             if (Result == RunResult.Running) TickGuards();
             if (Result == RunResult.Running) TickCore();
             CheckWaveSettle();
+        }
+
+        void TryOpenAutomaticRift()
+        {
+            var candidates = new List<int>();
+            for (int i = 0; i < LinkCount; i++)
+            {
+                GetLink(i, out int entry, out int exit);
+                if (!IsLinkAllowed(entry, exit)) continue;
+                var gate = Battlefield.Nodes[entry];
+                bool incoming = false;
+                for (int n = 0; n < Enemies.Count; n++)
+                {
+                    EnemyState e = Enemies[n];
+                    if (e.alive && !e.returned && e.lane == gate.lane && e.traveled <= gate.s &&
+                        e.traveled >= gate.s - Config.enemies[e.type].speed * (Config.riftDurationS + 2f))
+                    { incoming = true; break; }
+                }
+                if (!incoming)
+                    foreach (SpawnPlan plan in _spawnQueue)
+                        if (plan.lane == gate.lane) { incoming = true; break; }
+                if (incoming) candidates.Add(i);
+            }
+            if (candidates.Count == 0)
+            {
+                _nextAutoRiftAt = Time + 1f;
+                return;
+            }
+            GetLink(candidates[_rng.NextInt(0, candidates.Count)], out int selectedEntry, out int selectedExit);
+            ActiveEntry = selectedEntry;
+            ActiveExit = selectedExit;
+            LinkSerial++;
+            LinkActive = true;
+            LinkActiveUntil = Time + Config.riftDurationS;
+            LinkReadyAt = LinkActiveUntil;
+            RiftEntryPreview = RiftExitPreview = -1;
+            _nextAutoRiftAt = LinkActiveUntil + 1.5f + (float)_rng.NextDouble() * 2.1f;
+            Log.Add(Time, EventType.RiftActivated,
+                Battlefield.Nodes[ActiveEntry].name + ">" + Battlefield.Nodes[ActiveExit].name +
+                " serial=" + LinkSerial + " automatic random cycle, no energy cost, " + Config.riftDurationS + "s");
         }
 
         // ------------------------------------------------------------------ core attack

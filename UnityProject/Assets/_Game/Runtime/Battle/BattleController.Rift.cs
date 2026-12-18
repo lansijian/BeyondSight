@@ -239,11 +239,7 @@ namespace BeyondSight.Battle
                 }
                 else HudSkin.Label(tr, _mRows[i].Text, f, 12.5f, sc, TextAnchor.MiddleRight);
                 // Click a row to pick its link; click it again to open it.
-                if (HudSkin.Click(row))
-                {
-                    if (picked) TryActivateRift();
-                    else { Send(CommandType.SelectRiftEntry, entry); Send(CommandType.SelectRiftExit, exit); }
-                }
+                HudSkin.Click(row); // the chart is informational; rules select an incoming lane at random
             }
 
             // Under the links: what the next wave sends. In a preparation the panel is about the wave that is
@@ -263,7 +259,7 @@ namespace BeyondSight.Battle
                 _mRiftFoot.Text = !wave ? "外门伏击定身 · 聚敌配震弩 · 内门回流每敌一次"
                                       : open ? "通道开启中 " + Mathf.CeilToInt(Mathf.Max(0f, s.LinkActiveUntil - s.Time)) + " 秒"
                                               : cool ? "冷却 " + left + " 秒    持续 " + s.Config.riftDurationS + " 秒"
-                                                     : "点击预览，再点或按 R 开启 · 数字为裂能 · 冷却 " + s.Config.riftCooldownS + " 秒";
+                                                     : "裂隙自动循环 · 随机改道来敌";
             // (InkMuted until 2026-11-27: the line could hardly be read on the panel's glass, Evidence/Q105_prep.)
             HudSkin.Label(new Rect(r.x + 14f * k, r.yMax - 23f * k, r.width - 28f * k, 18f * k), _mRiftFoot.Text, f, 12f, HudSkin.InkDim);
             _riftRect = r;

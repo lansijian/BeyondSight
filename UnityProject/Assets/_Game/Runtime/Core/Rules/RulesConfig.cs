@@ -179,7 +179,7 @@ namespace BeyondSight.Core.Rules
         public bool coreAttackEnabled = true;
         public float coreRange = 5.2f;                 // slightly wider last line: 8.3 m in the world
         public float coreDamage = 16f;                 // a modest increase so the wider last line matters
-        public float coreAttackIntervalS = 2.2f;       // counted from the release
+        public float coreAttackIntervalS = 0.52f;      // 2.5x release cadence including the 0.6s charge
         public float coreChargeS = 0.6f;               // lock to release; the target may die meanwhile
         public float coreArmorIgnoredFraction = 0f;
 
@@ -297,7 +297,7 @@ namespace BeyondSight.Core.Rules
         /// crystals and ended with 330 to 410 unspent: every pad could be filled and the choice of what to build
         /// where went away. A wave's reward is the income now.
         /// </summary>
-        public int killBounty = 0;
+        public int killBounty = 2;
 
         /// <summary>How long a guard keeps its target before re-scanning (focus fire; kill pace). Legacy V10 S23.</summary>
         public float guardStickyRescanS = 2.5f;

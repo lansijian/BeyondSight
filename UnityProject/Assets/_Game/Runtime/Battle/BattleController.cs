@@ -3999,8 +3999,6 @@ namespace BeyondSight.Battle
             {
                 int node = PickNode(bl, PickPx(70f));
                 if (node < 0) return;
-                if (_state.RiftEntryPreview < 0) Send(CommandType.SelectRiftEntry, node);
-                else Send(CommandType.SelectRiftExit, node);
                 e.Use();
             }
         }

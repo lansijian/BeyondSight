@@ -779,7 +779,7 @@ namespace BeyondSight.Ar
                 return "点击卡片再点塔位部署 · 或把卡片拖到塔位 · 然后开始潮汐";
             if (s.Phase == RunPhase.Prep && NoGuards(s) && s.Crystals < 35) return "晶石不足 · 开始下一潮赢回晶石";
             if (s.Phase == RunPhase.Prep) return "整备 · 寒霜减速配合震弩聚敌 · 开始潮汐后可开门";
-            if (s.Phase == RunPhase.Wave) return s.LinkActive ? "潮汐裂隙已开 · 敌人正在传送" : s.BossActive ? "断界将免疫 · 外门送走随从破盾" : "裂隙已闭 · 手动选择六门改道";
+            if (s.Phase == RunPhase.Wave) return s.LinkActive ? "潮汐裂隙已开 · 敌人正在传送" : "裂隙自动循环 · 随机改道来敌";
             return " ";
         }
 
@@ -843,7 +843,7 @@ namespace BeyondSight.Ar
             for (int i = 0; i < 3; i++)
             {
                 _riftRow[i] = _rift.Text("riftRow" + i, 0.6f, 3.75f - i * 1.7f, 27.6f, 1.6f, 1.25f, ArTheme.Paper, TextAlignmentOptions.Left);
-                _riftGo[i] = _rift.Button("riftGo" + i, "开启", 28.6f, 3.75f - i * 1.7f, 8.8f, 1.6f, ArTheme.Bronze, OpenRift(i));
+                _riftGo[i] = _rift.Button("riftGo" + i, "开启", 28.6f, 3.75f - i * 1.7f, 8.8f, 1.6f, ArTheme.Bronze, () => { });
             }
         }
 
@@ -870,9 +870,9 @@ namespace BeyondSight.Ar
             if (!_rift.Visible) return;
             int lane = _riftTarget.HasValue ? _riftTarget.Value.Index / 2 : 0;
             _seal.Show = s.CanSeal;
-            _riftTitle.text = s.LinkActive ? "通道开启 · 剩 " + Mathf.CeilToInt(s.LinkLeft) + " 秒"
+            _riftTitle.text = s.LinkActive ? "自动通道开启 · 剩 " + Mathf.CeilToInt(s.LinkLeft) + " 秒"
                 : s.LinkCooldownLeft > 0 ? "冷却 " + Mathf.CeilToInt(s.LinkCooldownLeft) + " 秒"
-                : "本路裂隙 · 持续 " + s.RiftDuration + " 秒 · 冷却 " + s.RiftCooldown + " 秒";
+                : "裂隙自动循环 · 随机改道来敌";
             int row = 0;
             for (int j = 0; j < s.Rifts.Length && row < 3; j++)
             {
@@ -884,8 +884,8 @@ namespace BeyondSight.Ar
                 _riftRow[i].text = (suggested ? "建议 · " : "") + r.Action + "  " + r.EntryName + " → " + r.ExitName + "  " + r.Cost + "能  "
                     + (r.Ready ? r.Incoming + " 接近" : r.Why);
                 _riftRow[i].color = r.Ready ? (suggested || r.Entry == _riftTarget?.Index ? ArTheme.Gold : ArTheme.Paper) : ArTheme.PaperDim;
-                _riftGo[i].Show = true;
-                _riftGo[i].Enabled = r.Ready;
+                _riftGo[i].Show = false;
+                _riftGo[i].Enabled = false;
             }
             for (int i = row; i < 3; i++)
             {
