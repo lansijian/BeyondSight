@@ -27,6 +27,10 @@ $apk = Join-Path $outDir 'BeyondSight.apk'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 New-Item -ItemType Directory -Force -Path $BuildTemp | Out-Null
 $env:TEMP = $BuildTemp; $env:TMP = $BuildTemp          # for the Unity processes started below
+# Unity Package Manager constructs its Windows machine config path from this variable.
+if (-not $env:ALLUSERSPROFILE) {
+  $env:ALLUSERSPROFILE = [Environment]::GetFolderPath('CommonApplicationData')
+}
 $env:BS_XR_BUILD_NAME = $Name
 $env:BS_XR_DEV = if ($Dev) { '1' } else { '0' }
 $env:BS_XR_COMMIT = $info.commit
@@ -43,9 +47,9 @@ function RunUnity([string]$method, [string]$log) {
   return "exit=$($p.ExitCode)"
 }
 function Problems([string]$log) {
-  $lines = @(Select-String -LiteralPath $log -Pattern 'error CS\d+|Shader error|BUILD FAILED|BuildFailedException|executeMethod .* threw exception|Invalid project path|OutOfMemory|Cr!!!|Aborting batchmode' -ErrorAction SilentlyContinue |
+  $lines = @(Select-String -LiteralPath $log -Pattern 'error CS\d+|Shader error|Failed to resolve packages|BUILD FAILED|BuildFailedException|executeMethod .* threw exception|Invalid project path|OutOfMemory|Cr!!!|Aborting batchmode' -ErrorAction SilentlyContinue |
     Where-Object { $_.Line -notmatch 'Licensing::' })
-  $lines | Select-Object -First 12 | ForEach-Object { '  LOG: ' + $_.Line.Substring(0, [Math]::Min(220, $_.Line.Length)) }
+  $lines | Select-Object -First 12 | ForEach-Object { Write-Host ('  LOG: ' + $_.Line.Substring(0, [Math]::Min(220, $_.Line.Length))) }
   return $lines.Count
 }
 
@@ -93,6 +97,7 @@ else {
     $badging = & $aapt.FullName dump badging $apk 2>$null
     $package = ($badging | Select-String -Pattern "^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'").Matches
     if ($package) { "  package: " + $package[0].Groups[1].Value + " versionCode=" + $package[0].Groups[2].Value + " versionName=" + $package[0].Groups[3].Value }
+    if (-not $package) { "CHECK FAILED: could not read the package identity"; $ok = $false }
     if ($package -and $package[0].Groups[1].Value -ne 'com.beyondsight.game') { "CHECK FAILED: the package is not com.beyondsight.game"; $ok = $false }
     $badging | Select-String -Pattern '^sdkVersion|^targetSdkVersion|^native-code|^launchable-activity' | ForEach-Object { '  ' + $_.Line }
   }

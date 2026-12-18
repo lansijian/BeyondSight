@@ -2,7 +2,9 @@
 
 **《界隙 BeyondSight》** 是一款东方仙侠风格机器文明塔防游戏：敌人在三条路线上向界核推进，玩家在守卫位上布置守卫，并用有限的裂隙能量把敌人从一条路线改道到另一条路线。四潮之后是决战。同一个游戏有两个版本：**PC**（鼠标键盘）和 **Rokid AR Studio 空间版**（Rokid Max Pro 眼镜 + Station Pro 控制器），共用同一套规则。
 
-这个仓库是游戏的 **V8 稳定基线**（`main`，标签 `v0.3.5` / `baseline-ar03-v8`）：PC 版本与 AR 版本 AR03 都可构建、可测试。AR 版本已在 Rokid AR Studio 上实际佩戴运行，用户对 V8 的整体体验表示认可；正式商店上架与专项性能测试尚未完成。见下文"Rokid AR 版本"。
+**赛事开发分支 feature/competition-v1**　首次综合测试版 0.9.0-competition-test1（9），构建源码 `4d2ae09`。战斗中可选跨路伏击、外圈聚敌或本路回流。PC 和空间模拟器已回归，等待佩戴反馈。开发与复验请先读 [发行计划](Docs/COMPETITION_RELEASE_PLAN.md) 和 [开发日志](Docs/COMPETITION_DEVLOG.md)。下文的旧规则、标准局哈希和设备体验以 V8 为准。
+
+原 **V8 稳定基线**（`main`，标签 `v0.3.5` / `baseline-ar03-v8`）：PC 版本与 AR 版本 AR03 都可构建、可测试。AR 版本已在 Rokid AR Studio 上实际佩戴运行，用户对 V8 的整体体验表示认可；正式商店上架与专项性能测试尚未完成。见下文"Rokid AR 版本"。
 
 ---
 

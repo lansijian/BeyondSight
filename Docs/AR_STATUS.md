@@ -1,5 +1,13 @@
 # AR status
 
+## 赛事测试版 · 2026-12-18 · 等待首次佩戴
+
+feature/competition-v1 基于 main 6dfc7fa。PC 与 Android 均取自 4d2ae09。0.9.0-competition-test1（9）采用 V8 测试证书，ARM64 IL2CPP。保留一次放置、原生控制器射线、跟随与按压锁定。新增三种裂隙选择、空间血条和方向预览，更新音乐、定位音效与 AR 音量菜单。162 项 EditMode、17 项常规 PlayMode 和单独的图形截图测试通过。PC 常速局获胜，模拟控制器局在决战战败。APK 已核包，测试机未接入，双目、跟踪、听感和帧率待体验。交付在 BeyondSight-DeviceTest/Competition_V1.0。佩戴后再调参、复核参赛后台和签名，未合并、打标或提交平台。详见 [开发日志](COMPETITION_DEVLOG.md)。
+
+---
+
+以下为 V8 及更早的记录。
+
 # H4 section text for Docs/AR_STATUS.md (kept in Evidence; inserted by insert_status.py)
 **Current phase: AR03-H4 — the HUD and the tray follow the head (2026-12-02).** With version 7 on the device the
 user, with the glasses on, accepted the battlefield, the ray and the basic interaction, and reported: a large panel

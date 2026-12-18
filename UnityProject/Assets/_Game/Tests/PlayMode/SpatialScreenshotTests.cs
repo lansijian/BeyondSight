@@ -6,7 +6,7 @@
 //              -testFilter BeyondSight.Tests.SpatialScreenshotTests -testResults <xml> -logFile <log>
 //
 // The files are what the SIMULATOR shows through the DEVICE's field of view (25.8° up and down, 44° across, 16:9) —
-// never a device's own picture. They go to Evidence/ar03/screenshots/.
+// never a device's own picture. They go to Evidence/C09Sim/screenshots/.
 using System.Collections;
 using System.IO;
 using NUnit.Framework;
@@ -130,7 +130,7 @@ namespace BeyondSight.Tests
             image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             image.Apply();
             RenderTexture.active = null;
-            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Evidence", "ar03", "screenshots"));
+            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Evidence", "C09Sim", "screenshots"));
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), image.EncodeToPNG());
             Debug.Log("[SCREENSHOT] " + Path.Combine(folder, name + ".png") + " (" + width + "x" + height + ", " + config.DeviceVerticalFovDegrees.ToString("0.0") + "° up and down: the device's field of view)");
@@ -173,6 +173,18 @@ namespace BeyondSight.Tests
             yield return Pick(true, 4);
             for (int i = 0; i < 6; i++) yield return null;
             Shoot("03_塔位面板_设备视场");
+            yield return Press("Context", "deploy0");
+            yield return Press("Console", "start");
+            yield return Pick(false, 0);
+            yield return Aim(_ui.Button("Rift", "riftGo1").Centre(_ui.Root));
+            Assert.That(_ui.PreviewRoute.Action, Is.EqualTo("聚敌"));
+            Shoot("04_聚敌预览");
+            yield return Press("Rift", "riftGo2");
+            Assert.That(_ui.Snapshot.LinkActive, Is.True);
+            Assert.That(_ui.Snapshot.RiftEnergy, Is.EqualTo(1));
+            Assert.That(_ui.PreviewRoute, Is.Null);
+            yield return new WaitForSeconds(2f);
+            Shoot("05_回流");
             _buf.SetHead(head.Position, head.Rotation, Time.timeAsDouble);
             LaunchContext.Camera.transform.localRotation = head.Rotation;
         }
