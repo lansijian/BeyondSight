@@ -109,7 +109,7 @@ namespace BeyondSight.Battle
                 live = s => "贯甲弩看得更远：射程 " + N(Guard(s, "piercer").range) + " → " + N(Guard(s, "piercer").range + 1.5f) + "。罩得住更长的路，也更早出手。",
                 eligible = (s, held) => Deployed(s, "piercer") },
             new UpgradeCard { id = 19, name = "霜刃", school = "掌霜仪", needs = "需要掌霜仪",
-                live = s => "掌霜仪的寒气也会伤人：每次命中 " + N(Guard(s, "frost").damage) + " → " + N(Guard(s, "frost").damage * 5f) + " 伤害，被寒气波及的敌人同样受创。",
+                live = s => "掌霜仪的寒气也会伤人：每次命中 " + N(Guard(s, "frost").damage) + " → " + N(Guard(s, "frost").damage * 1.8f) + " 伤害，被寒气波及的敌人同样受创。",
                 eligible = (s, held) => Deployed(s, "frost") },
             new UpgradeCard { id = 20, name = "霜野", school = "掌霜仪", needs = "需要掌霜仪",
                 live = s => "寒气扩散得更远：命中处的减速半径 " + N(s.Config.frostSplash) + " → " + N(s.Config.frostSplash + 1.6f) + "。",

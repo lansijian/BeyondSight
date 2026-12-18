@@ -321,7 +321,7 @@ namespace BeyondSight.Core.Rules
                 case 16: Config.piercerPierce += 1; break;                                             // 连穿: the piercer's bolt goes on through one more unit
                 case 17: if (piercer >= 0) Config.guards[piercer].damage *= 1.4f; break;               // 重箭
                 case 18: if (piercer >= 0) Config.guards[piercer].range += 1.5f; break;                // 远瞄: 8.5 (7.0)
-                case 19: if (frost >= 0) Config.guards[frost].damage *= 5f; break;                      // 霜刃: the frost tower's own hit 15 (3), and so the chill it spreads
+                case 19: if (frost >= 0) Config.guards[frost].damage *= 1.8f; break;                      // 霜刃: the frost tower's own hit 18 (10), and so the chill it spreads
                 case 20: Config.frostSplash += 1.6f; break;                                            // 霜野: the chill spreads 3.2 units (1.6)
                 case 21: FrostbiteMul = 1.3f; break;                                                   // 冻伤: a slowed unit takes 30 % more
                 case 22: Config.riftDurationS += 2f; break;                                            // 长联: a link stays open 10 s (8), and draws in what walks up to it

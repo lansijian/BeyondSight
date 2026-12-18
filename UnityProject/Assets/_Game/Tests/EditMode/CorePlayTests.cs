@@ -828,7 +828,7 @@ namespace BeyondSight.Tests
         public void Upgrades_NumberCards_ChangeTheNumbersTheySay_AndNothingElse()
         {
             float[] before = TouchedNumbers(FieldAfterFirstWave(1, "numbers-plain"));
-            CollectionAssert.AreEqual(new float[] { 22f, 1.5f, 5.5f, 1.3f, 0f, 55f, 2.2f, 7f, 3f, 1.2f, 5.5f, 0.35f, 2f, 14f, 2.2f, 4.5f, 8f, 18f, 12f, 2f, 1.6f, 2f, 0.8f, 1f, 260f, 0f }, before,
+            CollectionAssert.AreEqual(new float[] { 22f, 1.5f, 5.5f, 1.3f, 0f, 55f, 2.2f, 7f, 10f, 1.2f, 5.5f, 0.35f, 2f, 14f, 2.2f, 4.5f, 8f, 18f, 12f, 2f, 1.6f, 2f, 0.8f, 1f, 260f, 0f }, before,
                 "the numbers before any card");
             for (int id = 13; id <= GameState.UpgradeCount; id++)
             {
@@ -844,7 +844,7 @@ namespace BeyondSight.Tests
                     case 16: want[21] += 1f; break;                      // 连穿
                     case 17: want[5] *= 1.4f; break;                     // 重箭
                     case 18: want[7] += 1.5f; break;                     // 远瞄
-                    case 19: want[8] *= 5f; break;                       // 霜刃: the frost tower's own hit
+                    case 19: want[8] *= 1.8f; break;                       // 霜刃: the frost tower's own hit
                     case 20: want[20] += 1.6f; break;                    // 霜野
                     case 21: want[23] = 1.3f; break;                     // 冻伤
                     case 22: want[16] += 2f; break;                      // 长联
@@ -1054,11 +1054,11 @@ namespace BeyondSight.Tests
                 return gs;
             };
             GameState plain = chill(false);
-            Assert.AreEqual(300f - 3f, plain.Enemies[0].hp, 0.01f);
-            Assert.AreEqual(300f - 3f, plain.Enemies[1].hp, 0.01f, "the unit the chill spread to");
+            Assert.AreEqual(300f - 10f, plain.Enemies[0].hp, 0.01f);
+            Assert.AreEqual(300f - 10f, plain.Enemies[1].hp, 0.01f, "the unit the chill spread to");
             GameState edged = chill(true);
-            Assert.AreEqual(300f - 15f, edged.Enemies[0].hp, 0.01f);
-            Assert.AreEqual(300f - 15f, edged.Enemies[1].hp, 0.01f);
+            Assert.AreEqual(300f - 18f, edged.Enemies[0].hp, 0.01f);
+            Assert.AreEqual(300f - 18f, edged.Enemies[1].hp, 0.01f);
             Assert.AreEqual(0.35f, edged.Config.guards[edged.Config.GuardIndex("frost")].slowFraction, 0.001f, "the chill itself is as deep as before");
         }
 
