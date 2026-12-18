@@ -324,6 +324,18 @@ namespace BeyondSight.Boot
             // -bsCamHdr 0: a camera without HDR (the default keeps whatever the renderer allows).
             if (ShotRunner.Arg("-bsCamHdr") == "0") _cam.allowHDR = false;   // URP 14 reads the camera's own flag
             _cam.tag = "MainCamera";
+            // Both the bare desktop camera and an SDK rig without its own listener need this.
+            var ear = _cam.GetComponent<AudioListener>();
+            if (ear == null) ear = _cam.gameObject.AddComponent<AudioListener>();
+            foreach (var other in FindObjectsOfType<AudioListener>())
+                if (other != ear) other.enabled = false;
+            ear.enabled = true;
+            Debug.Log("[Audio] camera=" + _cam.name + " active=" + ear.isActiveAndEnabled +
+                      " output=" + AudioSettings.outputSampleRate + " mode=" + AudioSettings.speakerMode);
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (ShotRunner.Requested && ShotRunner.Has("-bsMixCapture"))
+                _cam.gameObject.AddComponent<Battle.MixCapture>();
+#endif
             _cam.clearFlags = CameraClearFlags.Skybox;
             _cam.backgroundColor = new Color(0.62f, 0.72f, 0.85f);
             _cam.nearClipPlane = 0.3f;

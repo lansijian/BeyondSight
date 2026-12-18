@@ -194,6 +194,7 @@ namespace BeyondSight.Battle
         void SndAt(string name, Vector3 world, float pitch = 1f)
         {
             if (_sound == null) return;
+            if (Boot.LaunchContext.HasSpatialInput) { _sound.Play(name, 1f, pitch, point: world); return; }
             if (_cam == null) { _sound.Play(name, 1f, pitch); return; }
             Vector3 sp = _cam.WorldToScreenPoint(world);
             if (sp.z < 0f) { _sound.Play(name, 1f, pitch); return; }
@@ -2310,25 +2311,25 @@ namespace BeyondSight.Battle
             // point it was aiming at when it was fired.
             if (guardId == "piercer")
             {
-                Snd("pierce_fire");
+                SndAt("pierce_fire", from);
                 shot = SpawnShot(_pierceMat, from, to, Mathf.Clamp(d / 90f, 0.04f, 0.09f), enemyId, null, 0.09f, 0.75f);
                 shot.trail = WeaponFx.Pierce; shot.trailEvery = 0.012f; shot.trailSize = 0.22f; shot.trailLife = 0.12f;
-                shot.onLand = () => { _particles.PierceImpact(shot.last, dir); Snd("hit_metal"); };
+                shot.onLand = () => { _particles.PierceImpact(shot.last, dir); SndAt("hit_metal", shot.last); };
                 _particles.Muzzle(from, dir, WeaponFx.Pierce);
             }
             else if (guardId == "frost")
             {
-                Snd("frost_fire");
+                SndAt("frost_fire", from);
                 Vector3 ground = rig.Position;                // the frost ring lies on the pavement, not at body height
                 shot = SpawnShot(_frostMat, from, to, Mathf.Clamp(d / 40f, 0.16f, 0.26f), enemyId, null, 0.17f);
                 shot.arc = 0.22f;                              // floats up, then settles on the target
                 shot.trail = WeaponFx.Frost; shot.trailEvery = 0.03f; shot.trailSize = 0.16f; shot.trailLife = 0.35f;
-                shot.onLand = () => { _particles.FrostImpact(shot.last); _fx.Burst(ground, 1.2f, WeaponFx.Frost, 0.4f, 5f); Snd("hit_ice"); };
+                shot.onLand = () => { _particles.FrostImpact(shot.last); _fx.Burst(ground, 1.2f, WeaponFx.Frost, 0.4f, 5f); SndAt("hit_ice", shot.last); };
                 _particles.Muzzle(from, dir, WeaponFx.Frost);
             }
             else
             {
-                Snd("bolt_fire");
+                SndAt("bolt_fire", from);
                 int type = _state.Guards[slot] != null ? _state.Guards[slot].type : 0;
                 float splash = _state.Config.guards[type].aoeRadius * WorldMap.S;
                 Vector3 ground = rig.Position;                // the ring lies on the pavement, not at body height
@@ -2341,7 +2342,7 @@ namespace BeyondSight.Battle
                 {
                     if (splash > 0f) _fx.Burst(ground, splash, BattleFx.Teal, 0.35f, 6f);
                     _particles.BoltImpact(shot.last);
-                    Snd("hit_stone");
+                    SndAt("hit_stone", shot.last);
                 };
                 _particles.Muzzle(from, dir, WeaponFx.Bolt);
             }

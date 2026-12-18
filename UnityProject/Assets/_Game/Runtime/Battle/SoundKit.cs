@@ -358,6 +358,7 @@ namespace BeyondSight.Battle
             var rng = new Rng(101 + v * 17);
             float f = Jitter(rng, 0.05f);
             float[] y = Lay(sr,
+                (Modes(sr, .17f, 1f, (810f, .34f, 24f), (1360f, .18f, 36f)), .55f, .036f),
                 (Click(sr, rng, 0.012f, 3300f * f, 1.3f), 0.7f, 0f),
                 (Sat(Tone(sr, 124f * f, 56f, 0.13f, 26f), 2.2f), 0.9f, 0f),
                 (Pluck(sr, rng, 152f * f, 0.24f, 0.85f, 0.9935f), 0.5f, 0.003f),
@@ -373,6 +374,7 @@ namespace BeyondSight.Battle
             var rng = new Rng(211 + v * 17);
             float f = Jitter(rng, 0.04f);
             float[] y = Lay(sr,
+                (Tone(sr, 1840f, 450f, .15f, 18f), .27f, .02f),
                 (Pluck(sr, rng, 78f * f, 0.42f, 0.55f, 0.9965f), 0.9f, 0f),
                 (Pluck(sr, rng, 157f * f, 0.20f, 0.8f, 0.994f), 0.35f, 0f),
                 (Sat(Tone(sr, 96f * f, 46f, 0.18f, 22f), 2.4f), 0.9f, 0f),
@@ -388,6 +390,7 @@ namespace BeyondSight.Battle
             var rng = new Rng(311 + v * 17);
             float f = Jitter(rng, 0.05f);
             float[] y = Lay(sr,
+                (Modes(sr, .48f, 8f, (880f, .34f, 7f), (1320f, .24f, 9f)), .6f, .044f),
                 (Click(sr, rng, 0.005f, 5600f * f, 3f), 0.8f, 0f),
                 (Shape(BandPass(Noise(N(0.32f, sr), rng), 3400f, 7800f, 0.9f, sr), Decay(0.32f, 11f, sr, 7f)), 0.4f, 0f),
                 (Modes(sr, 0.34f, 2f, (2650f * f, 0.4f, 13f), (3980f * f, 0.28f, 16f), (5310f * f, 0.18f, 21f)), 0.75f, 0.01f),
@@ -641,6 +644,7 @@ namespace BeyondSight.Battle
             float f = Jitter(rng, 0.08f);
             float[] y = Lay(sr,
                 (Shape(BandPass(Noise(N(0.34f, sr), rng), 600f, 3600f * f, 1.8f, sr), Decay(0.34f, 5f, sr, 20f)), 0.8f, 0f),
+                (Reverse(Tone(sr, 160f, 690f, .26f, 9f)), .42f, .01f),
                 (Tone(sr, 520f * f, 1080f * f, 0.24f, 10f), 0.3f, 0f),
                 (Tone(sr, 900f * f, 2400f * f, 0.13f, 12f), 0.2f, 0.04f));
             return Room(y, sr, 0.2f, 1.2f, 8000f, 0.5f);
@@ -943,57 +947,68 @@ namespace BeyondSight.Battle
             _sr = sr;
             var rng = new Rng(seed);
             float[] scale = minor ? ScaleBoss : ScaleCalm;
-            var tracks = new List<(float[], float, float)>();
             // the drone: whole cycles only, so that the loop closes
             float[] dl = new float[n], dr = new float[n];
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)sr, ph = Tau * i / n;
                 float slow = 0.6f + 0.4f * (float)Math.Sin(ph * 2f);
-                dl[i] = 0.10f * (float)Math.Sin(Tau * 73.42f * t) + 0.05f * (float)Math.Sin(Tau * 110.3f * t) * slow;
-                dr[i] = 0.10f * (float)Math.Sin(Tau * 73.42f * t) + 0.05f * (float)Math.Sin(Tau * 109.7f * t) * slow;
+                dl[i] = 0.10f * (float)Math.Sin(Tau * (float)Math.Round(73.42 * seconds) * i / n) + 0.05f * (float)Math.Sin(Tau * (float)Math.Round(110.3 * seconds) * i / n) * slow;
+                dr[i] = 0.10f * (float)Math.Sin(Tau * (float)Math.Round(73.42 * seconds) * i / n) + 0.05f * (float)Math.Sin(Tau * (float)Math.Round(109.7 * seconds) * i / n) * slow;
             }
-            // the phrase: twelve notes at fixed times, pitches walking up and down the scale with the dice
-            int step = scale.Length - 1;
-            var times = new float[] { 0.4f, 1.9f, 3.3f, 5.6f, 7.1f, 9.4f, 11.2f, 13.6f, 15.9f, 18.4f, 21.0f, 24.3f };
-            var left = new List<float[]>(); var right = new List<float[]>();
-            foreach (float at in times)
+            // 云机引 — D pentatonic call, answering flute, escapement and low drum.
+            // Write notes directly into two buses. No per-note buffers padded to song length.
+            var l = dl; var r = dr;
+            void Place(float[] x, float at, float level, float pan)
             {
-                step = Math.Max(0, Math.Min(scale.Length - 1, step + rng.Range(-2, 2)));
-                float hz = scale[step];
-                var note = Pluck(sr, rng, hz, 3.2f, 0.62f, minor ? 0.9955f : 0.9965f);
-                float loud = rng.Range(0.22f, 0.4f), pan = rng.Range(-0.6f, 0.6f);
-                // the last note begins 3.6 s before the end, so that it has rung out by the loop's end
-                float when = at / times[times.Length - 1] * (seconds - 3.6f);
-                left.Add(Lay(sr, (note, loud * (1f - 0.5f * pan), when)));
-                right.Add(Lay(sr, (note, loud * (1f + 0.5f * pan), when)));
-            }
-            // the drum, when there is one
-            if (pulse > 0f)
-            {
-                float every = minor ? 1.1f : 1.9f;
-                for (float t = 0.2f; t < seconds - 1f; t += every)
+                int start = (int)(at * sr);
+                for (int j = 0; j < x.Length; j++)
                 {
-                    var hit = Sat(Tone(sr, 86f, 46f, 0.24f, 12f), 2.6f);
-                    left.Add(Lay(sr, (hit, 0.26f * pulse, t))); right.Add(Lay(sr, (hit, 0.26f * pulse, t)));
-                    if (minor && rng.U01 < 0.5f) left.Add(Lay(sr, (hit, 0.14f * pulse, t + every * 0.5f)));
+                    int i = (start + j) % n;
+                    float a = x[j] * level;
+                    l[i] += a * (1f - pan);
+                    r[i] += a * (1f + pan);
                 }
             }
-            float[] Mix(List<float[]> list)
+            int[] call = { 0, 3, 5, 6, 5, 3, 4, 1, 0, 3, 5, 8, 7, 5, 3, 0 };
+            float[] ticks = { 0, 1.5f, 2, 3, 4, 5.5f, 6, 7, 8, 9.5f, 10, 11, 12, 13, 14, 15 };
+            float beat = minor ? .5f : pulse > 0 ? .625f : .875f;
+            for (int bar = 0; bar < 4; bar++)
             {
-                var y = new float[n];
-                foreach (var x in list) for (int i = 0; i < x.Length && i < n; i++) y[i] += x[i];
-                return y;
+                for (int j = 0; j < call.Length; j++)
+                {
+                    if (pulse == 0 && (j == 3 || j == 7 || j == 13)) continue;
+                    float at = (16 * bar + ticks[j]) * beat;
+                    int degree = call[j];
+                    if (bar == 1 && j >= 8) degree = call[15 - j];
+                    if (bar == 2) degree = (degree + 2) % scale.Length;
+                    float hz = scale[degree];
+                    Place(Pluck(sr, rng, hz, 1.85f, .72f, .996f), at, .43f, j % 2 == 0 ? -.21f : .16f);
+                    if (j % 4 == 0 || (bar == 3 && j == 14))
+                    {
+                        var flute = Tone(sr, hz * 1.96f, hz * 2f, beat * 2.8f, 1.4f, 5.1f, .004f);
+                        Place(Fade(flute, 95, 220, sr), at + beat * .2f, .12f, .27f);
+                    }
+                }
+                if (pulse == 0f) continue;
+                for (int j = 0; j < 16; j++)
+                {
+                    float at = (bar * 16 + j) * beat;
+                    if (j % 2 == 0 || (minor && bar >= 2))
+                        Place(Sat(Tone(sr, 118f, 49f, .34f, 12f), 2f), at, pulse * (j % 4 == 0 ? .33f : .17f), 0);
+                    Place(Click(sr, rng, .046f, j % 2 == 0 ? 1600f : 2450f, 3f),
+                        at + beat * .5f, .12f * pulse, j % 2 == 0 ? .48f : -.48f);
+                    if (minor && j % 4 == 0)
+                        Place(Saw(sr, 73f, 73f, .86f, 3f, 5), at, .14f, -.1f);
+                }
             }
-            var l = Mix(left); var r = Mix(right);
-            for (int i = 0; i < n; i++) { l[i] = l[i] * 0.75f + dl[i]; r[i] = r[i] * 0.75f + dr[i]; }
             // the room: the same on both sides but for its length, which keeps the strings wide
             var rl = Reverb(sr, l, 0.42f, 1.8f, 5500f, 3.0f); var rr = Reverb(sr, r, 0.42f, 1.9f, 5500f, 3.0f);
             var yl = new float[n]; var yr = new float[n];
             Array.Copy(rl, yl, n); Array.Copy(rr, yr, n);
             for (int i = 0; i < N(3f, sr) && i < n; i++) { yl[i] += rl[n + i]; yr[i] += rr[n + i]; }     // the tail of the last notes runs into the first
             _sr = rateBefore;
-            return Stereo(Loop(Peak(yl, 0.7f)), Loop(Peak(yr, 0.7f)));
+            return Stereo(Peak(yl, 0.7f), Peak(yr, 0.7f));
         }
 
         // ---------------------------------------------------------------- everything, once
@@ -1037,9 +1052,9 @@ namespace BeyondSight.Battle
             Put("wind_loop", WindLoop(sr)); Mark("wind");
             for (int t = 0; t < Tubes.Length; t++) Put("chime_" + t, Chime(sr, t));
             Mark("chimes");
-            Put("music_calm", Music(musicRate, 32f, 0f, false, 901));
-            Put("music_wave", Music(musicRate, 32f, 0.8f, false, 902));
-            Put("music_boss", Music(musicRate, 16f, 1f, true, 903)); Mark("music");
+            Put("music_calm", Music(musicRate, 56f, 0f, false, 901));
+            Put("music_wave", Music(musicRate, 40f, 0.8f, false, 902));
+            Put("music_boss", Music(musicRate, 32f, 1f, true, 903)); Mark("music");
             BuildMs = (float)clockAll.Elapsed.TotalMilliseconds;
             return all;
         }

@@ -18,3 +18,20 @@ Tools/sim/run.ps1，Mono，种子 1–100，按 1p5p0b4b2b3b、2f3b0p4p1b5p、0b
 |均衡，择路|57|13.6|263|27.3|3327|26|49.0|
 
 复现用 -Sets runtime -Strategies at.0b1p2f3b4p5f.none.up,at.0b1p2f3b4p5f.random.up,at.0b1p2f3b4p5f.sensible.up（参数整体加引号），-Seeds 100。路径按各门到终点距离差累计，火力用全局平均守卫伤害率近似。掌霜起手仍难，需真人调试。测试更新了新默认、伤害期望及 AR 按钮行映射，保留旧表用例。新局哈希预计因掌霜、越门余量及定身改变。
+
+## 02 · 声音与资产索引
+
+9823321 规则及面板，定向 EditMode 1/1。PC 动态相机未显式建立监听，XR 依赖预制体，Android 跳过 DisplaySetup，旧战斗音效全部二维。现在由最终相机唯一监听，AR 单独读取并保存 GameSettings，不触发窗口 API。启动查 [Audio] 的相机、输出模式、采样率、加载数量及总线。系统和眼镜实际输出仍须戴镜验证。
+
+全部音频由 Runtime/Battle/SoundKit.cs 原创合成，继承 V8 工程素材使用范围，未导入外部采样。Build 中的 Put/Set 是逐项配方索引，BattleSound.Book 为总线、增益和限频表。Tools/sim/soundkit/soundkit.ps1 -Out Evidence/试听目录 输出 WAV 和 clips.txt（78 个样本，浮点约 46 MiB）。无须把 WAV 再导入 Unity。新素材先核作者、许可和发行范围，再登记配方或导入来源及总线。
+
+|标识|内容与总线|
+|---|---|
+|music_calm / wave / boss|《云机引》D 五声动机，拨弦与笛声应答，战斗加机械切分，决战转小调叠鼓。Music 22.05 kHz 双声道 56/40/32 秒，循环尾响折回首拍|
+|wind_loop / chime_* / core_hum|风、风铃、界核，Ambience|
+|bolt / pierce / frost 的 wind、fire 与 hit_stone、metal、ice|机械回弹、锐击、晶簇，Sfx，另有敌人倒下、掷矛和守卫损伤|
+|rift_open / loop / carry / arrive / close|Rift，吸入、穿越、出口与关闭，回流出口降调|
+|boss_* / core_* / wave_* / victory / defeat|阶段号角、危机、胜负收束。关键过场压低背景 3.5 秒|
+|ui_* / upgrade_take|部署、拒绝及强化提示|
+
+空间事件混入 72% 三维定位，线性衰减，禁用多普勒。音乐、提示和裂隙优先于普通攻击。保留静音及 dump 输出路径，PC -bsMixCapture 配合 -bsShotDir 只记录本游戏监听器混音。释放托管合成缓存和卸载时的原生片段。预检通过，试听过战斗主题前十秒，设备听感未验。

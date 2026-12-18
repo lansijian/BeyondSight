@@ -917,12 +917,18 @@ namespace BeyondSight.Ar
 
         // ---- the pause menu: go on, or begin again (asked twice) ----
 
+        readonly ArButton[] _levels = new ArButton[3];
         void BuildPauseMenu()
         {
             _pauseMenu.Back(ArTheme.Ink);
+            for (int i = 0; i < 3; i++)
+            {
+                int group = i;
+                _levels[i] = _pauseMenu.Button("level" + i, "音量", .6f + 9f*i, 5.65f, 8.7f, 2f, ArTheme.InkLight, () => BattleSound.StepLevel(group));
+            }
             _pauseTitle = _pauseMenu.Text("pauseTitle", 0.6f, 7.6f, 26.8f, 2.4f, 1.9f, ArTheme.Gold, TextAlignmentOptions.Left);
-            _resume = _pauseMenu.Button("resume", "继续", 0.6f, 4.0f, 26.8f, 3.2f, ArTheme.Bronze, () => _battle.ArSetPaused(false));
-            _restart = _pauseMenu.Button("restart", "重新开始", 0.6f, 0.4f, 26.8f, 3.2f, ArTheme.InkLight, RestartPressed);
+            _resume = _pauseMenu.Button("resume", "继续", 0.6f, 3.1f, 26.8f, 2.2f, ArTheme.Bronze, () => _battle.ArSetPaused(false));
+            _restart = _pauseMenu.Button("restart", "重新开始", 0.6f, 0.4f, 26.8f, 2.2f, ArTheme.InkLight, RestartPressed);
         }
 
         void RestartPressed()
@@ -940,7 +946,15 @@ namespace BeyondSight.Ar
         void DrawPauseMenu()
         {
             if (!_pauseMenu.Visible) return;
-            _pauseTitle.text = "已暂停";
+            _pauseTitle.text = "已暂停 · 点按循环调节";
+            var d = BattleSound.SpatialLevels;
+            foreach (var level in _levels) level.Show = d != null;
+            if (d != null)
+            {
+                _levels[0].SetText("总音 " + Mathf.RoundToInt(100*d.master));
+                _levels[1].SetText("音乐 " + Mathf.RoundToInt(100*d.music));
+                _levels[2].SetText("音效 " + Mathf.RoundToInt(100*d.battle));
+            }
             _restart.SetText(_confirmRestart ? "确认重新开始？再点一次" : "重新开始");
             _restart.Chosen = _confirmRestart;
         }

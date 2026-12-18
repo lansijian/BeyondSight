@@ -114,9 +114,9 @@ namespace BeyondSight.Battle
             ("chime_0",      Bus.Ambience, 0.28f, 0f), ("chime_1", Bus.Ambience, 0.24f, 0f), ("chime_2", Bus.Ambience, 0.25f, 0f),
             ("chime_3",      Bus.Ambience, 0.21f, 0f), ("chime_4", Bus.Ambience, 0.18f, 0f), ("chime_5", Bus.Ambience, 0.18f, 0f),
             ("rift_loop",    Bus.Rift, 0.20f, 0f),
-            ("music_calm",   Bus.Music, 0.19f, 0f),
-            ("music_wave",   Bus.Music, 0.21f, 0f),
-            ("music_boss",   Bus.Music, 0.24f, 0f),
+            ("music_calm",   Bus.Music, 0.29f, 0f),
+            ("music_wave",   Bus.Music, 0.32f, 0f),
+            ("music_boss",   Bus.Music, 0.36f, 0f),
         };
 
         /// <summary>The loops, and the level each is wanted at right now (0: not playing).</summary>
@@ -182,6 +182,32 @@ namespace BeyondSight.Battle
 
         static float Sq(float f) => Mathf.Clamp01(f) * Mathf.Clamp01(f);
 
+        public static SettingsData SpatialLevels { get; private set; }
+        static SettingsData LoadLevels()
+        {
+            var data = GameSettings.Parse(GameSettings.ReadText()) ?? new SettingsData();
+            data.Clamp();
+            return data;
+        }
+
+        public static void StepLevel(int group)
+        {
+            var d = SpatialLevels;
+            float Cycle(float v) => v < .24f ? .25f : v < .49f ? .5f : v < .74f ? .75f : v < .99f ? 1f : 0f;
+            if (group == 0) d.master = Cycle(d.master);
+            if (group == 1) d.music = Cycle(d.music);
+            if (group == 2) d.ambient = d.ui = d.battle = Cycle(d.battle);
+            ApplyVolumes(d);
+            if (!GameSettings.Save(d)) Debug.LogWarning("[Audio] volume changed for this session only");
+        }
+
+        void OnDestroy()
+        {
+            if (_live == this) _live = null;
+            foreach (var variants in _clips.Values)
+                foreach (var clip in variants) if (clip != null) Destroy(clip);
+        }
+
         void ReloadLoops()
         {
             foreach (var kv in _loopSource) if (kv.Value != null && _loopHave.TryGetValue(kv.Key, out float have)) kv.Value.volume = LoopLevel(kv.Key, have);
@@ -191,6 +217,7 @@ namespace BeyondSight.Battle
         {
             _silent = ShotRunner.Arg("-bsSound") == "dump";
             _live = this;
+            if (LaunchContext.HasSpatialInput) ApplyVolumes(SpatialLevels = LoadLevels());
             int sr = AudioSettings.outputSampleRate;
             if (sr < 22050 || sr > 96000) sr = 48000;
             _rate = sr;
@@ -232,6 +259,7 @@ namespace BeyondSight.Battle
         {
             while (_built == null) yield return null;
             var clips = _built;
+            _built = null;
             int n = 0;
             foreach (var entry in clips)
             {
@@ -271,6 +299,8 @@ namespace BeyondSight.Battle
         void FinishInstall()
         {
             _installed = true;
+            Debug.Log("[Audio] installed=" + _clips.Count + " muted=" + Muted + " silent=" + _silent +
+                      " listener=" + AudioListener.volume + " music=" + BusGain[(int)Bus.Music] + " sfx=" + BusGain[0]);
             foreach (string loop in Loops)
             {
                 int k = _index[loop];
@@ -278,6 +308,7 @@ namespace BeyondSight.Battle
                 src.transform.SetParent(transform, false);
                 src.playOnAwake = false;
                 src.spatialBlend = 0f;
+                src.priority = 64;
                 src.loop = true;
                 src.clip = _clips[loop][0];
                 src.volume = 0f;
@@ -297,7 +328,7 @@ namespace BeyondSight.Battle
         /// same sound came too soon, when every voice of its bus is busy, or when the clips are not made yet. `pan` is
         /// where it comes from in the picture (-1 the left edge, 1 the right).
         /// </summary>
-        public bool Play(string name, float volume = 1f, float pitch = 1f, bool loop = false, float pan = 0f)
+        public bool Play(string name, float volume = 1f, float pitch = 1f, bool loop = false, float pan = 0f, Vector3? point = null)
         {
             if (!_index.TryGetValue(name, out int k)) return false;
             if (Muted) return false;
@@ -321,6 +352,15 @@ namespace BeyondSight.Battle
             AudioClip clip = clips[clips.Length > 1 ? _nextVariant[k]++ % clips.Length : 0];
             free.bus = bus; free.gain = gain; free.volume = volume; free.db = db;
             free.source.volume = free.Level;
+            free.source.spatialBlend = point.HasValue ? .72f : 0f;
+            free.source.priority = bus == Bus.Stinger || bus == Bus.Rift ? 40 : bus == Bus.Ui ? 80 : 130;
+            if (point.HasValue)
+            {
+                free.source.transform.position = point.Value;
+                free.source.minDistance = 10f;
+                free.source.maxDistance = 85f;
+                free.source.dopplerLevel = 0f;
+            }
             free.source.panStereo = Mathf.Clamp(pan, -1f, 1f);
             free.source.pitch = pitch * (1f + 0.03f * (jitter - 0.5f) * 2f);             // a third of a semitone either way
             free.source.clip = clip;
