@@ -31,8 +31,8 @@ namespace BeyondSight.Spatial
         public const float PlacementPlane = 0.35f;
         public float PlacementPlaneBelowEyes = 0.35f;
 
-        /// <summary>The AR battlefield is tilted toward the player for a restrained 20 degree overhead view.</summary>
-        public float BattlefieldPitchDegrees = 20f;
+        /// <summary>The AR battlefield is tilted toward the player for a subtle 7 degree overhead view.</summary>
+        public float BattlefieldPitchDegrees = 7f;
 
         // ---- the pointer's press: a click or a drag ----
 
