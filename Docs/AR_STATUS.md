@@ -1,5 +1,5 @@
-## 20°视角修正版 · 2026-12-18 · 构建中
-用户反馈 50°过高，现将保持正面朝向的 AR 战场俯视角调为 20°。版本提升为 0.9.5-overhead-20-front（16），待构建并覆盖 Station Pro。
+## 20°视角修正版 · 2026-12-18 · APK BUILT / DEVICE VERIFIED
+用户反馈 50°过高，现将保持正面朝向的 AR 战场俯视角调为 20°。版本提升为 0.9.5-overhead-20-front（16）。XR 构建 0 错误、16 警告，SHA-256 `2dc57f8a63442166073585743a0ab8b8369267c3e7164682380e9b4692ffe1bc`。已覆盖安装并启动于 Station Pro，OpenXR 到达 FOCUSED，日志无致命或 Unity 异常。APK 与日志在 `BeyondSight-DeviceTest/Competition_V1.0/01_APK/ReleaseCandidate_Overhead20_Front`。
 
 ---
 ## 50°俯视方向修正版 · 2026-12-18 · APK BUILT / DEVICE VERIFIED
