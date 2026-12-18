@@ -1,5 +1,5 @@
-## 自动裂隙与战斗数值 Test5 · 2026-12-18 · APK BUILT / BLOCKED
-战斗规则改为每潮开场免费随机选有刷怪的路线开门，之后在有敌人接近时按当前潮合法路线随机开启，持续循环且不耗裂能；移除 AR/PC 路线手动选择，旧规则命令会拒绝。击杀奖励 +2 晶石，界核释放间隔 0.52 秒并保持 0.6 秒蓄能，总攻击周期由 2.8 秒降至 1.12 秒（2.5 倍）。Test5 已构建，XR 0 错误、16 警告，APK 0.9.3-auto-rift-random（13），SHA-256 `62c1b614029810b9af7e70504363526d40863d7781b9cab2a4ffd059c5e59c7c`。安装时 ADB 未发现 Station Pro，覆盖安装被设备断连阻塞。Test4（12）此前已在 Station Pro 启动并进入 OpenXR FOCUSED。Test5 APK 位于 `BeyondSight-DeviceTest/Competition_V1.0/01_APK/Test5`。设备重新连接后需覆盖安装并读取启动日志；之后玩家佩戴体验、随机传送、收益节奏与射速仍待验收。游戏中的随机传送表现、收益节奏、实际射速与佩戴观感仍待用户试玩验收。
+## 自动裂隙与战斗数值 Test5 · 2026-12-18 · APK BUILT / DEVICE VERIFIED
+战斗规则改为每潮开场免费随机选有刷怪的路线开门，之后在有敌人接近时按当前潮合法路线随机开启，持续循环且不耗裂能；移除 AR/PC 路线手动选择，旧规则命令会拒绝。击杀奖励 +2 晶石，界核释放间隔 0.52 秒并保持 0.6 秒蓄能，总攻击周期由 2.8 秒降至 1.12 秒（2.5 倍）。Test5 已构建，XR 0 错误、16 警告，APK 0.9.3-auto-rift-random（13），SHA-256 `62c1b614029810b9af7e70504363526d40863d7781b9cab2a4ffd059c5e59c7c`。已覆盖安装并启动于 Station Pro，OpenXR 到达 FOCUSED，启动日志无致命异常或 Unity 异常。APK 与日志位于 `BeyondSight-DeviceTest/Competition_V1.0/01_APK/Test5`。玩家佩戴体验、随机传送、收益节奏与射速仍待验收。游戏中的随机传送表现、收益节奏、实际射速与佩戴观感仍待用户试玩验收。
 
 ---
 # AR status
