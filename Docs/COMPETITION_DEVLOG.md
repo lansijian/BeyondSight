@@ -71,4 +71,4 @@ C10Quick：新界核数值下，Tactical 均衡择路 20 个种子，15 胜，0 
 
 ### 裂隙潮汐与 45°战场 Test3
 
-普通潮开场从本潮刷怪数量最多的行路免费开启一条短时裂隙，保证实际刷怪路线上有自动传送；其他裂隙仍可手动选择。Boss 潮从其所在行路开启，断界机制保留。AR 战场锚点加 45°俯视倾角。Blender 5.3 为掷矛者、疾影加装甲细节，祭坛加十二枚刻度，远景山体加宽 10%。XR 包 0 errors、16 warnings，ARM64 IL2CPP，OpenXR/Rokid 原生库齐全。0.9.2-rift-overlook（11）已覆盖 Station Pro 并启动，OpenXR 到 FOCUSED；佩戴体验待验收。最终 APK 哈希与提交随本记录更新。
+普通潮开场从本潮刷怪数量最多的行路免费开启一条短时裂隙，保证实际刷怪路线上有自动传送；其他裂隙仍可手动选择。Boss 潮从其所在行路开启，断界机制保留。AR 战场锚点加 45°俯视倾角。Blender 5.3 为掷矛者、疾影加装甲细节，祭坛加十二枚刻度，远景山体加宽 10%。最终提交 `12d9188e1cb7678303c6643e766729b9727eae77` 的 XR 包 0 errors、16 warnings，ARM64 IL2CPP，OpenXR/Rokid 原生库齐全。0.9.2-rift-overlook（11）覆盖 Station Pro 并启动，OpenXR 到 FOCUSED；未见 Android 崩溃。设备日志采样时头部追踪未建立，画面与佩戴体验待用户验收。APK SHA-256 `cbf22d51ceb11c986c488aa2f83320ac516a4ea63a8e0fb99eb8a8780b6db9f2`。
