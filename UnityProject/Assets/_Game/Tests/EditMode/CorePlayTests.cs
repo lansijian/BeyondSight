@@ -828,7 +828,7 @@ namespace BeyondSight.Tests
         public void Upgrades_NumberCards_ChangeTheNumbersTheySay_AndNothingElse()
         {
             float[] before = TouchedNumbers(FieldAfterFirstWave(1, "numbers-plain"));
-            CollectionAssert.AreEqual(new float[] { 22f, 1.5f, 5.5f, 1.3f, 0f, 55f, 2.2f, 7f, 10f, 1.2f, 5.5f, 0.35f, 2f, 14f, 2.2f, 4.5f, 8f, 18f, 12f, 2f, 1.6f, 2f, 0.8f, 1f, 260f, 0f }, before,
+            CollectionAssert.AreEqual(new float[] { 22f, 1.5f, 5.5f, 1.3f, 0f, 55f, 2.2f, 7f, 10f, 1.2f, 5.5f, 0.35f, 2f, 16f, 2.2f, 5.2f, 8f, 18f, 12f, 2f, 1.6f, 2f, 0.8f, 1f, 260f, 0f }, before,
                 "the numbers before any card");
             for (int id = 13; id <= GameState.UpgradeCount; id++)
             {

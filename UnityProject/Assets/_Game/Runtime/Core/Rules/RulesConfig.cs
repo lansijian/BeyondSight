@@ -177,8 +177,8 @@ namespace BeyondSight.Core.Rules
         // fell. The core dealt 1 to 4 % of all damage. More damage changed nothing; what limits it is one bolt at a
         // time (Docs/VERIFICATION_LOG.md 9.38).
         public bool coreAttackEnabled = true;
-        public float coreRange = 4.5f;                 // logic units from the core (1 unit = 1.6 m): 7.2 m
-        public float coreDamage = 14f;
+        public float coreRange = 5.2f;                 // slightly wider last line: 8.3 m in the world
+        public float coreDamage = 16f;                 // a modest increase so the wider last line matters
         public float coreAttackIntervalS = 2.2f;       // counted from the release
         public float coreChargeS = 0.6f;               // lock to release; the target may die meanwhile
         public float coreArmorIgnoredFraction = 0f;

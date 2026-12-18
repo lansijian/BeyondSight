@@ -728,9 +728,9 @@ namespace BeyondSight.Ar
             _console.Back(ArTheme.Ink);
             _start = _console.Button("start", "开始潮汐", 31.4f, 4.85f, 6f, 1.7f, ArTheme.Bronze, () => _battle.ArBeginWave());
             _pause = _console.Button("pause", "暂停", 31.4f, 3.0f, 6f, 1.7f, ArTheme.InkLight, () => _battle.ArSetPaused(true));
-            _card[0] = _console.Card("card0", 0.6f);
-            _card[1] = _console.Card("card1", 10.5f);
-            _card[2] = _console.Card("card2", 20.4f);
+            _card[0] = _console.Card("card0", 0.6f, "bolt");
+            _card[1] = _console.Card("card1", 10.5f, "piercer");
+            _card[2] = _console.Card("card2", 20.4f, "frost");
             _hint = _console.Text("hint", 0.6f, 0.2f, 36.8f, 2.5f, 1.3f, ArTheme.Jade, TextAlignmentOptions.Left);
             _console.Line(0f, 2.75f, 38f, 0.1f, ArTheme.BronzeDim);
         }
@@ -779,7 +779,7 @@ namespace BeyondSight.Ar
                 return "点击卡片再点塔位部署 · 或把卡片拖到塔位 · 然后开始潮汐";
             if (s.Phase == RunPhase.Prep && NoGuards(s) && s.Crystals < 35) return "晶石不足 · 开始下一潮赢回晶石";
             if (s.Phase == RunPhase.Prep) return "整备 · 寒霜减速配合震弩聚敌 · 开始潮汐后可开门";
-            if (s.Phase == RunPhase.Wave) return s.LinkActive ? "裂隙已开 · 敌人正被改道" : s.BossActive ? "断界将免疫 · 外门送走随从破盾" : s.Wave <= 1 ? "点门选伏击 · 送入火力区并定身" : s.Wave == 2 ? "聚敌 · 跨路送到外门，配合寒霜与震弩" : "内门回流争取时间 · 每敌限一次";
+            if (s.Phase == RunPhase.Wave) return s.LinkActive ? "裂隙已开 · 敌人正被改道" : s.BossActive ? "断界将免疫 · 外门送走随从破盾" : s.Wave <= 1 ? "第一潮先试伏击 · 送入另一条路的内门并定身" : s.Wave == 2 ? "聚敌 · 跨路送到外门，配合寒霜与震弩" : "内门回流争取时间 · 每敌限一次";
             return " ";
         }
 
@@ -880,9 +880,10 @@ namespace BeyondSight.Ar
                 if (r.Entry / 2 != lane) continue;
                 int i = row++;
                 _routes[i] = j;
-                _riftRow[i].text = r.Action + "  " + r.EntryName + " → " + r.ExitName + "  " + r.Cost + "能  "
+                bool suggested = s.SuggestedRift == r.Entry && r.Ready;
+                _riftRow[i].text = (suggested ? "建议 · " : "") + r.Action + "  " + r.EntryName + " → " + r.ExitName + "  " + r.Cost + "能  "
                     + (r.Ready ? r.Incoming + " 接近" : r.Why);
-                _riftRow[i].color = r.Ready ? (r.Entry == _riftTarget?.Index ? ArTheme.Gold : ArTheme.Paper) : ArTheme.PaperDim;
+                _riftRow[i].color = r.Ready ? (suggested || r.Entry == _riftTarget?.Index ? ArTheme.Gold : ArTheme.Paper) : ArTheme.PaperDim;
                 _riftGo[i].Show = true;
                 _riftGo[i].Enabled = r.Ready;
             }

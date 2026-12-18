@@ -8,6 +8,7 @@
 // No EventSystem and no GraphicRaycaster: every graphic ignores raycasts, and ArPanel.Hit decides what the
 // hand's ray is on. Nothing here competes with the SDK's own input modules.
 using System;
+using System.Collections.Generic;
 using BeyondSight.Battle;
 using BeyondSight.Boot;
 using TMPro;
@@ -36,6 +37,7 @@ namespace BeyondSight.Ar
     public static class ArSprites
     {
         static Sprite _round;
+        static readonly Dictionary<Texture2D, Sprite> _pictures = new Dictionary<Texture2D, Sprite>();
 
         public static Sprite Round()
         {
@@ -56,6 +58,17 @@ namespace BeyondSight.Ar
             texture.Apply(false, true);
             _round = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
             return _round;
+        }
+
+        public static Sprite Picture(Texture2D texture)
+        {
+            if (texture == null) return null;
+            if (_pictures.TryGetValue(texture, out var sprite)) return sprite;
+            sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
+                new Vector2(0.5f, 0.5f), 100f);
+            sprite.name = "ArTowerPicture_" + texture.name;
+            _pictures[texture] = sprite;
+            return sprite;
         }
     }
 
@@ -338,7 +351,7 @@ namespace BeyondSight.Ar
         }
 
         /// <summary>A guard card: its name and price in large type, what it does in a smaller line under them.</summary>
-        public ArButton Card(string name, float x)
+        public ArButton Card(string name, float x, string guardId)
         {
             const float w = 9.6f, h = 3.5f, y = 2.9f;
             Image image = Box(name, x, y, w, h, ArTheme.InkLight);
@@ -353,8 +366,14 @@ namespace BeyondSight.Ar
             fill.color = new Color(ArTheme.Gold.r, ArTheme.Gold.g, ArTheme.Gold.b, 0.55f);
             fill.raycastTarget = false;
             ArFills.SetFill(fill, 0f);   // nothing shown until a value is set
-            TMP_Text title = Text(name + "Text", x + 0.3f, y + 1.75f, w - 0.6f, 1.7f, 1.5f, ArTheme.Paper, TextAlignmentOptions.Center);
-            TMP_Text sub = Text(name + "Sub", x + 0.1f, y + 0.1f, w - 0.2f, 1.2f, 1.05f, ArTheme.Jade, TextAlignmentOptions.Center);
+            Image icon = Box(name + "Icon", x + 0.22f, y + 0.55f, 2.25f, 2.25f, Color.white);
+            icon.sprite = ArSprites.Picture(HudSkin.TowerPicture(guardId));
+            icon.transform.SetParent(image.rectTransform, true);
+            icon.type = Image.Type.Simple;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            TMP_Text title = Text(name + "Text", x + 2.55f, y + 1.72f, w - 2.75f, 1.55f, 1.38f, ArTheme.Paper, TextAlignmentOptions.Center);
+            TMP_Text sub = Text(name + "Sub", x + 2.45f, y + 0.15f, w - 2.65f, 1.15f, 0.98f, ArTheme.Jade, TextAlignmentOptions.Center);
             sub.enableWordWrapping = false;   // one short line
             title.transform.SetParent(image.rectTransform, true);
             sub.transform.SetParent(image.rectTransform, true);

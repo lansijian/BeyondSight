@@ -120,6 +120,7 @@ namespace BeyondSight.Battle
         readonly float[] _guardHurtUntil = new float[Battlefield.Slots.Length];
         readonly float[] _towerTop = new float[Battlefield.Slots.Length];
         readonly float[] _towerBornAt = new float[Battlefield.Slots.Length];   // Time.time a guard's model was made: its spring (GuardArrives)
+        readonly float[] _towerDeathAt = new float[Battlefield.Slots.Length];   // Time.time a destroyed tower began its collapse
         // A spear on its way to a guard (2026-11-28). The rules settle the hit on the tick the spear leaves the hand; the
         // view shows it when the head arrives (0.24-0.5 s later). Until then the guard's life bar holds that hit back, and
         // a guard the rules have lost stands (guardKeptUntil) and falls when the spear that felled it arrives.
@@ -654,7 +655,7 @@ namespace BeyondSight.Battle
             foreach (var s in _stuck) if (s.go != null) Destroy(s.go);
             _stuck.Clear();
             _spearFlights.Clear();
-            for (int s = 0; s < _guardKeptUntil.Length; s++) { _guardKeptUntil[s] = 0f; _barFrac[s] = 0f; _towerBornAt[s] = 0f; }
+            for (int s = 0; s < _guardKeptUntil.Length; s++) { _guardKeptUntil[s] = 0f; _barFrac[s] = 0f; _towerBornAt[s] = 0f; _towerDeathAt[s] = 0f; }
             _pending.Clear();
             _fx.Clear();
             _heldDeath.Clear();
@@ -1561,9 +1562,17 @@ namespace BeyondSight.Battle
         {
             Vector3 pad = TowerPos(slot);
             _fx.Burst(pad, 2.4f, BattleFx.Harm, 0.6f);
+            _fx.Burst(pad, 3.2f, new Color(1f, 0.52f, 0.24f, 0.72f), 0.9f, 5f);
             _fx.Note(pad + Vector3.up * 2.4f, "守卫损毁", BattleFx.Harm);
             _particles.GuardBlow(pad + Vector3.up * 1.0f, 1.6f);
             _particles.GuardBlow(pad + Vector3.up * 2.2f, 1.6f);
+            for (int i = 0; i < 10; i++)
+            {
+                Vector3 side = WeaponFx.Scatter(Vector3.up, 1f);
+                side.y = Mathf.Abs(side.y) + 0.35f;
+                _particles.Emit(pad + Vector3.up * 1.0f, side * WeaponFx.Range(2.4f, 4.5f), WeaponFx.Chip,
+                    0.16f, WeaponFx.Range(0.45f, 0.75f), 9f, 1.2f, 0.06f);
+            }
             SndAt("guard_lost", pad + Vector3.up);
         }
 
@@ -2180,6 +2189,8 @@ namespace BeyondSight.Battle
         // size, and settled), a gold ring with a dark edge runs out from its foot, stone dust and chips jump, and a
         // point of light flashes at its base. Look only: the rules have placed the guard already. -bsWeapons0: none.
         const float GuardArriveS = 0.45f;
+        const float GuardDeathS = 0.90f;
+        const float TowerScale = 1.08f;
         void GuardArrives(int s)
         {
             _towerBornAt[s] = WeaponsOld ? 0f : Time.time;
@@ -2232,6 +2243,8 @@ namespace BeyondSight.Battle
                         FirstUse.Mark("tower:" + kind);
                         t.name = "Tower_" + s;
                         _towers[s] = t;
+                        t.transform.localScale = Vector3.one * TowerScale;
+                        _towerDeathAt[s] = 0f;
                         _views[s] = t.AddComponent<TowerView>();
                         TowerView.Characterise(_views[s], kind);
                         FindTowerGlow(s, t.transform);   // its crystal, for the light of the wind-up (BattleController.Weapons.cs)
@@ -2244,9 +2257,20 @@ namespace BeyondSight.Battle
                 }
                 if (!want && _towers.TryGetValue(s, out var old))
                 {
+                    if (_towerDeathAt[s] <= 0f) _towerDeathAt[s] = Time.time;
+                    float dying = Time.time - _towerDeathAt[s];
+                    if (old != null && dying < GuardDeathS)
+                    {
+                        float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(dying / GuardDeathS));
+                        old.transform.localScale = Vector3.one * TowerScale * Mathf.Lerp(1f, 0.16f, k);
+                        old.transform.position = TowerPos(s) + Vector3.up * (0.18f * k);
+                        old.transform.rotation = Quaternion.Euler(-18f * k, 22f * k, -10f * k);
+                        continue;
+                    }
                     if (old != null) Destroy(old);
                     _towers.Remove(s);
                     _views[s] = null;
+                    _towerDeathAt[s] = 0f;
                     _guardKeptUntil[s] = 0f;
                     DropStuckAt(s);             // the spears in it go with it
                     continue;
@@ -2256,12 +2280,12 @@ namespace BeyondSight.Battle
                 if (_towerBornAt[s] > 0f)
                 {
                     float a = (Time.time - _towerBornAt[s]) / GuardArriveS;
-                    if (a >= 1f) { tower.transform.localScale = Vector3.one; _towerBornAt[s] = 0f; }
+                    if (a >= 1f) { tower.transform.localScale = Vector3.one * TowerScale; _towerBornAt[s] = 0f; }
                     else
                     {
                         float u = a - 1f;
                         float e = 1f + 2.70158f * u * u * u + 1.70158f * u * u;        // ease out, back: a little past 1 and settled
-                        tower.transform.localScale = Vector3.one * Mathf.LerpUnclamped(0.55f, 1f, e);
+                        tower.transform.localScale = Vector3.one * TowerScale * Mathf.LerpUnclamped(0.55f, 1f, e);
                     }
                 }
 

@@ -60,3 +60,8 @@ C05 按上述三套建造顺序、三种操作与三张表重跑 2700 局。用 
 - Android 隔离区由 prepare_xr_stage.ps1 从上述提交生成。两次准备在 UPM 建立配置路径时失败。排查时复用了本机相同版本的官方包缓存和锁定信息，缺失的 Input System 1.8.1 经官方包校验补齐。未引入其他项目的游戏代码。确认构建进程缺 ALLUSERSPROFILE，按 Windows CommonApplicationData 补齐后 UPM 正常解析并刷新缓存。build_rokid.ps1 已补进程级回退和失败诊断，未写系统环境和 PC manifest。
 - APK 0.9.0-competition-test1（9）构建成功，87,095,071 字节（以成品实测为准，BUILD_INFO 的 size 是 Unity 报告值）。SHA-256 `9e46e87b319279c784efc0c1795047fd0fc0dae4b1b5454305f6730c2ef0beae`。com.beyondsight.game，ARM64 IL2CPP，min 28 / target 36。0 错误、16 警告，含已弃用属性、未用字段、Simulation 与 Terrain 着色器裁剪，需实机排查双目材质。Rokid 核心、ARFoundation、控制器 Profile 启用，手势关闭。核过压缩包、启动项、IL2CPP 元数据、V8 同一 Debug 证书和七项权限。OpenXR loader、Rokid API、libyuv 与 UXR 3.0.3 原包和 V8 逐项 SHA-256 一致。无自动安装。
 - 首测目录 BeyondSight-DeviceTest/Competition_V1.0 有安装脚本、反馈、实录、授权索引、隐私草案、PC 与验证摘要。先等 Max Pro 与 Station Pro 佩戴体验，尤其是回流是否值得、遮挡、定位音、重开与决战流畅度。之后再制作发行候选与真机视频。赛事官网、开放平台和开发文档的公开内容无法确认登录后上传字段、审核路径及签名和素材要求，提交前由负责人核对，另行授权。未合并或打标签。
+
+
+### 体验升级 · 界核、塔损毁、AR 塔卡与首潮裂隙
+
+根据首轮佩戴前的视觉反馈，做受控升级。规则层只改两项明确数值，界核射程 4.5 → 5.2，伤害 14 → 16，仍是单目标、0.6 秒蓄能和 2.2 秒间隔。防御塔运行时比例提高 8%，不改塔位、射程或资源成本。守卫损毁保留 0.9 秒的倾倒和缩小过程，增加碎片、冲击环和原有损毁音效。AR 三张选择卡接入 Resources/Sprites/Hud/TWR_* 的真实缩略图，首潮提示和建议裂隙行明确引导首次使用。未改裂隙规则表，六门的伏击、聚敌、回流仍由 Tactical 模式和同一规则核心结算。Unity 无图形脚本编译通过，待 Android 重建和 Station Pro 复测。
