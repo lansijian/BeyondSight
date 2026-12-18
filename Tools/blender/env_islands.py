@@ -295,6 +295,18 @@ def main():
     for r_in, r_out, role in [(4.4, 4.6, "BS_Gold"), (4.6, 5.6, "BS_StoneTrim"), (8.6, 8.75, "BS_Gold"), (11.0, 11.8, "BS_StoneTrim"),
                               (11.8, 11.95, "BS_Gold"), (14.2, 14.4, "BS_Gold"), (14.4, 15.1, "BS_StoneTrim")]:
         ring_band(m, cx, cz, top, r_in, r_out, role, dy=0.006)
+    # Twelve short metallic markers break up the broad altar ring and point toward the three approach lanes.
+    for k in range(12):
+        a = math.radians(k * 30.0)
+        da = math.radians(0.7)
+        r0, r1 = 4.78, 5.40
+        p0 = (cx + r0 * math.cos(a - da), cz + r0 * math.sin(a - da))
+        p1 = (cx + r1 * math.cos(a - da), cz + r1 * math.sin(a - da))
+        p2 = (cx + r1 * math.cos(a + da), cz + r1 * math.sin(a + da))
+        p3 = (cx + r0 * math.cos(a + da), cz + r0 * math.sin(a + da))
+        m.quad(B(p0[0], top + 0.013, p0[1]), B(p1[0], top + 0.013, p1[1]),
+               B(p2[0], top + 0.013, p2[1]), B(p3[0], top + 0.013, p3[1]),
+               "BS_Gold", [(0, 0), (1, 0), (1, 1), (0, 1)])
     # Two wide dark bands (REF01's platform is ringed by wide bands of a darker stone; ours had hairlines only).
     for r_in, r_out in [(6.6, 8.2), (9.3, 10.6)]:
         ring_band(m, cx, cz, top, r_in, r_out, "BS_StoneBand", dy=0.005)
