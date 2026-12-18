@@ -75,3 +75,6 @@ C10Quick：新界核数值下，Tactical 均衡择路 20 个种子，15 胜，0 
 
 ### 自动裂隙与战斗数值 Test4
 裂隙从每潮开场就随机选择有刷怪的入口，之后持续循环并使用战斗种子在合法路线中随机挑选有来敌的入口，自动传送且不花裂能；取消 AR 与 PC 的手动路线输入。每击杀奖励 2 晶石，界核总攻击周期调整为 1.12 秒，约为原周期的 2.5 倍。XR APK 0 错误、16 警告，Test4 的 0.9.3-auto-rift（12）已覆盖安装并在 Station Pro 启动；Test5 包含首潮随机入口并已构建，APK 0.9.3-auto-rift-random（13），0 错误、16 警告，SHA-256 `62c1b614029810b9af7e70504363526d40863d7781b9cab2a4ffd059c5e59c7c`。安装时 ADB 未发现 Station Pro，覆盖安装待设备重连，OpenXR 达到 FOCUSED，采样日志未见崩溃。玩家佩戴体验待确认。
+
+### 50°俯视封版候选
+定位到原 45°配置在 `BattlefieldSpace.Set` 被截成仅 yaw，导致真机仍接近平视。改为保留完整放置旋转并将 AR 默认俯视角设为 50°，版本 0.9.4-overhead-50（14）。构建和 Station Pro 覆盖安装待完成。平台研究指向 Rokid Open Platform 的 AR Studio Store，正式上传需要账号、签名和审核资料。

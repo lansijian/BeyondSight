@@ -79,7 +79,7 @@ namespace BeyondSight.Boot
         /// <summary>The battlefield's origin in tracking space.</summary>
         public Vector3 Position => _position;
 
-        /// <summary>The turn of the battlefield about the vertical, in tracking space.</summary>
+        /// <summary>The placement rotation of the battlefield in tracking space, including its configured pitch.</summary>
         public Quaternion Rotation => _rotation;
 
         /// <summary>Metres in the room per metre of the battlefield.</summary>
@@ -147,7 +147,7 @@ namespace BeyondSight.Boot
 
         public float WorldToLocalDistance(float metres) => metres / _scale;
 
-        /// <summary>A rotation: turned about the vertical with the battlefield.</summary>
+        /// <summary>A rotation in the battlefield's placed frame.</summary>
         public Quaternion LocalToWorldRotation(Quaternion rotation) => _rotation * rotation;
 
         public Quaternion WorldToLocalRotation(Quaternion rotation) => Quaternion.Inverse(_rotation) * rotation;
@@ -162,8 +162,9 @@ namespace BeyondSight.Boot
         public void Set(Vector3 position, Quaternion rotation, float scale)
         {
             _position = position;
-            // Only the turn about the vertical is the battlefield's: a tilt of the hands never tilts the field.
-            _rotation = Quaternion.Euler(0f, rotation.eulerAngles.y, 0f);
+            // The controller supplies a deliberate fixed pitch for the AR battlefield. Preserve it here so the
+            // configured overhead view reaches the rig instead of being discarded as a hand tilt.
+            _rotation = rotation;
             _scale = Mathf.Max(scale, 0.01f);
             Apply();
         }
