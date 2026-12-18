@@ -68,3 +68,7 @@ C05 按上述三套建造顺序、三种操作与三张表重跑 2700 局。用 
 
 版本提升为 0.9.1-competition-test2（10），原因是首轮设备已有 versionCode 9，覆盖安装必须使用更高版本号。
 C10Quick：新界核数值下，Tactical 均衡择路 20 个种子，15 胜，0 超时，平均裂隙激活 11.8 次、改道 28.6 次。仅作小样本方向检查，不替代完整回归和佩戴验收。APK 0.9.1-competition-test2（10）已通过 ARM64 IL2CPP 构建并安装，SHA-256 c28dda8dcf2f51ada30a60f873db1717e168c66f162ef2d6347f2f19d8ce9fbf。
+
+### 裂隙潮汐与 45°战场 Test3
+
+普通潮与 Boss 潮开场各自动开启一条免能量短时裂隙，普通潮轮换入口路，保留手动选门和原 Boss 断界机制。AR 战场锚点加 45°俯视倾角。Blender 5.3 为掷矛者、疾影加装甲细节，祭坛加十二枚刻度，远景山体加宽 10%。XR 包 0 errors、16 warnings，ARM64 IL2CPP，OpenXR/Rokid 原生库齐全。0.9.2-rift-overlook（11）覆盖 Station Pro 并启动，OpenXR 到 FOCUSED；日志采样时头部追踪未建立，佩戴体验待用户验收。APK SHA-256 `b1fe714221dbfb98a21c3bc1c921b06437d3e8df08ee3b15be3c5f5a5e8cef39`，源提交 `1ff1f894a999d41fa7a0aec5e035fc0aae502a5e`。
