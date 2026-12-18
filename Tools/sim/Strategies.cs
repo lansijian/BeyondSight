@@ -293,6 +293,7 @@ namespace BeyondSight.Sim
         {
             switch (spec)
             {
+                case "random": return new RandomRift();
                 case "none": return new NoRift();
                 case "greedy": return new GreedyRift();
                 case "best": return new BestPairRift();
@@ -357,6 +358,22 @@ namespace BeyondSight.Sim
             if (!s.IsLinkAllowed(entry, exit)) return;   // the wave's chart (the Fixed table of GDD §03 in that mode)
             if (Strategies.Send(s, CommandType.SelectRiftEntry, entry) && Strategies.Send(s, CommandType.SelectRiftExit, exit))
                 Strategies.Send(s, CommandType.ActivateRift);
+        }
+    }
+
+    sealed class RandomRift : IRift
+    {
+        public void Act(GameState s, Random rng)
+        {
+            if (!RiftRules.Ready(s)) return;
+            int start = rng.Next(s.LinkCount);
+            for (int i = 0; i < s.LinkCount; i++)
+            {
+                s.GetLink((start + i) % s.LinkCount, out int a, out int b);
+                if (s.LinkCost(a) > s.RiftEnergy) continue;
+                RiftRules.Activate(s, a, b);
+                return;
+            }
         }
     }
 
@@ -512,7 +529,7 @@ namespace BeyondSight.Sim
             for (int i = 0; i < s.LinkCount; i++)
             {
                 s.GetLink(i, out int a, out int b);
-                if (a < 0) continue;
+                if (a < 0 || s.LinkCost(a) > s.RiftEnergy) continue;
                 var entry = Battlefield.Nodes[a];
                 var exit = Battlefield.Nodes[b];
                 int count = 0;
@@ -520,12 +537,17 @@ namespace BeyondSight.Sim
                 for (int e = 0; e < s.Enemies.Count; e++)
                 {
                     var en = s.Enemies[e];
-                    if (!en.alive || en.lane != entry.lane || en.traveled >= entry.s) continue;
+                    if (!s.CanTravel(en, a) || en.lane != entry.lane || en.traveled >= entry.s) continue;
                     if (en.traveled < entry.s - s.Config.enemies[en.type].speed * s.Config.riftDurationS) continue;
                     count++;
-                    gain += coverage.Rest(s, en.type, exit.lane, exit.s) - coverage.Rest(s, en.type, entry.lane, entry.s);
+                    float after = coverage.Rest(s, en.type, exit.lane, exit.s);
+                    if (Battlefield.IsExit(b) && (s.Config.riftChartMode == RiftChartMode.Tactical || s.Config.riftChartMode == RiftChartMode.Gather))
+                        after += s.Config.ambushHoldS * (after - coverage.Rest(s, en.type, exit.lane, exit.s + 1f)) * s.Config.enemies[en.type].speed;
+                    gain += after - coverage.Rest(s, en.type, entry.lane, entry.s);
                 }
                 if (count < minApproaching) continue;
+                if (wantGain && Battlefield.IsExit(a) && count < 2) continue;
+                if (wantGain && Battlefield.IsEntry(b) && Battlefield.IsEntry(a)) gain *= .55f; // clustered targets share fire
                 if (wantGain ? gain > bestGain : gain < bestGain) { bestGain = gain; bestA = a; bestB = b; }
             }
             if (bestA >= 0) RiftRules.Activate(s, bestA, bestB);
@@ -547,8 +569,9 @@ namespace BeyondSight.Sim
             for (int i = 0; i < s.LinkCount; i++)
             {
                 s.GetLink(i, out int a, out int b);
-                if (a < 0 || Battlefield.Nodes[a].lane != boss.lane) continue;
-                entry = a; exit = b;     // the chart gives each entry one exit
+                if (!Battlefield.IsEntry(a) || Battlefield.Nodes[a].lane != boss.lane) continue;
+                entry = a; exit = b;
+                if (Battlefield.IsExit(b)) break; // forward pins the escorts away from the Boss
             }
             return entry >= 0;
         }

@@ -48,6 +48,8 @@ namespace BeyondSight.Core.Rules
         public float slowUntil = -1f;
         public float exposedUntil = -1f;   // U23 余波: left a link; takes AfterwaveMul damage until this Time
         public bool escort;                // 卫从 of the Boss: it marches at the Boss's pace while the Boss is ahead of it
+        public float pinnedUntil;
+        public bool returned; // at most one inner-to-outer trip per life
         public int visitedLinkSerial = -1;  // link_visit: one pass per link
         public bool charging;          // spearman telegraph
         public int engagedSlot = -1;   // V10 S2'': live guard being attacked (-1 = marching)
@@ -446,6 +448,8 @@ namespace BeyondSight.Core.Rules
                     for (int k = 0; k < 3; k++) ChartExit[k] = exits[laneOf[k]];
                     break;
                 }
+                case RiftChartMode.Gather:
+                case RiftChartMode.Tactical:
                 case RiftChartMode.CrossLane:
                     for (int k = 0; k < 3; k++) ChartExit[k] = exits[(k + 1 + rng.NextInt(0, 2)) % 3];
                     break;
@@ -469,13 +473,18 @@ namespace BeyondSight.Core.Rules
             return text;
         }
 
-        /// <summary>Whether the rules let a link run from this outer gate to this inner gate in the wave the chart holds for.</summary>
+        bool Returns => Config.riftChartMode == RiftChartMode.Tactical;
+        bool Gathers => Returns || Config.riftChartMode == RiftChartMode.Gather;
+        public int LinkCost(int entry) => Config.riftCost + (Returns && Battlefield.IsExit(entry) ? 1 : 0);
+        public bool CanTravel(EnemyState e, int entry) =>
+            e.alive && !IsBoss(e) && !(e.returned && Battlefield.IsExit(entry));
         public bool IsLinkAllowed(int entry, int exit)
         {
             if (entry < 0 || exit < 0 || entry >= Battlefield.Nodes.Length || exit >= Battlefield.Nodes.Length) return false;
             if (Config.riftChartMode == RiftChartMode.Fixed) return Battlefield.IsPermittedPair(entry, exit);
             int k = EntryOrdinal(entry);
-            return k >= 0 && ChartExit[k] == exit;
+            if (k < 0) return Returns && exit == entry - 1;
+            return ChartExit[k] == exit || (Gathers && ChartExit[k] == exit + 1);
         }
 
         /// <summary>The number of links the wave allows.</summary>
@@ -484,7 +493,7 @@ namespace BeyondSight.Core.Rules
             get
             {
                 if (Config.riftChartMode == RiftChartMode.Fixed) return Battlefield.PermittedPairs.GetLength(0);
-                int n = 0;
+                int n = Returns ? 6 : Gathers ? 3 : 0;
                 for (int k = 0; k < 3; k++) if (ChartExit[k] >= 0) n++;
                 return n;
             }
@@ -500,8 +509,12 @@ namespace BeyondSight.Core.Rules
                 entry = Battlefield.PermittedPairs[i, 0]; exit = Battlefield.PermittedPairs[i, 1];
                 return;
             }
-            if (i < 0 || i >= 3 || ChartExit[i] < 0) return;
-            entry = Battlefield.Entries[i]; exit = ChartExit[i];
+            if (i < 0 || i >= LinkCount) return;
+            int lane = i % 3;
+            entry = Battlefield.Entries[lane];
+            exit = ChartExit[lane];
+            if (i >= 6) { exit = entry; entry++; }
+            else if (i >= 3) exit--;
         }
 
         // V11 Balance Pass: the difficulty scales the baseline numbers at run time. The factors are data
@@ -557,6 +570,7 @@ namespace BeyondSight.Core.Rules
                 case CommandType.CancelSelection: return CmdCancelSelection(cmd);
                 case CommandType.SelectRiftEntry: return CmdSelectRiftEntry(cmd);
                 case CommandType.SelectRiftExit: return CmdSelectRiftExit(cmd);
+                case CommandType.SealRift: return SealRift(out _);
                 case CommandType.ActivateRift: return CmdActivateRift(cmd);
                 case CommandType.BeginWave: return CmdBeginWave(cmd);
                 case CommandType.ChooseUpgrade: return CmdChooseUpgrade(cmd);
@@ -677,7 +691,7 @@ namespace BeyondSight.Core.Rules
             if (Result != RunResult.Running) return Reject("run finished");
             if (Phase != RunPhase.Wave) return Reject("rift usable only during battle");
             if (cmd.payloadA < 0 || cmd.payloadA >= Battlefield.Nodes.Length) return Reject("node out of range");
-            if (!Battlefield.IsEntry(cmd.payloadA)) return Reject("not an entry gate: " + Battlefield.Nodes[cmd.payloadA].name);
+            if (!Returns && !Battlefield.IsEntry(cmd.payloadA)) return Reject("not an entry gate: " + Battlefield.Nodes[cmd.payloadA].name);
             if (LinkActive) return Reject("link already active");
             RiftEntryPreview = cmd.payloadA;
             RiftExitPreview = -1;
@@ -690,7 +704,7 @@ namespace BeyondSight.Core.Rules
             if (RiftEntryPreview < 0) return Reject("select entry first");
             if (LinkActive) return Reject("link already active");
             if (cmd.payloadA < 0 || cmd.payloadA >= Battlefield.Nodes.Length) return Reject("node out of range");
-            if (!Battlefield.IsExit(cmd.payloadA)) return Reject("not an exit gate: " + Battlefield.Nodes[cmd.payloadA].name);
+            if (!Battlefield.IsExit(cmd.payloadA) && !IsLinkAllowed(RiftEntryPreview, cmd.payloadA)) return Reject("not an exit gate: " + Battlefield.Nodes[cmd.payloadA].name);
             RiftExitPreview = cmd.payloadA;
             bool legal = IsLinkAllowed(RiftEntryPreview, cmd.payloadA);
             Log.Add(Time, EventType.RiftExitSelected,
@@ -708,8 +722,9 @@ namespace BeyondSight.Core.Rules
                 return Reject("illegal directed pair " + Battlefield.Nodes[RiftEntryPreview].name + ">" + Battlefield.Nodes[RiftExitPreview].name);
             if (LinkActive) return Reject("link already active");
             if (Time < LinkReadyAt) return Reject("rift on cooldown");
-            if (RiftEnergy < Config.riftCost) return Reject("not enough rift energy");
-            RiftEnergy -= Config.riftCost;
+            int cost = LinkCost(RiftEntryPreview);
+            if (RiftEnergy < cost) return Reject("not enough rift energy");
+            RiftEnergy -= cost;
             ActiveEntry = RiftEntryPreview;
             ActiveExit = RiftExitPreview;
             LinkSerial++;
@@ -720,14 +735,14 @@ namespace BeyondSight.Core.Rules
             RiftExitPreview = -1;
             Log.Add(Time, EventType.RiftActivated,
                 Battlefield.Nodes[ActiveEntry].name + ">" + Battlefield.Nodes[ActiveExit].name +
-                " serial=" + LinkSerial + " -" + Config.riftCost + " energy, " + Config.riftDurationS + "s, cd " + Config.riftCooldownS + "s");
+                " serial=" + LinkSerial + " -" + cost + " energy, " + Config.riftDurationS + "s, cd " + Config.riftCooldownS + "s");
             // 长联 (U22, since 2026-11-27): the link draws in at once the units walking up to its entry, this close to
             // it; the rest walk through while it stays open.
             if (HasUpgrade(22))
                 for (int i = Enemies.Count - 1; i >= 0; i--)
                 {
                     var e = Enemies[i];
-                    if (!e.alive || IsBoss(e) || e.visitedLinkSerial == LinkSerial) continue;
+                    if (!CanTravel(e, ActiveEntry) || e.visitedLinkSerial == LinkSerial) continue;
                     var entry = Battlefield.Nodes[ActiveEntry];
                     if (e.lane == entry.lane && e.traveled <= entry.s && e.traveled >= entry.s - LinkInhaleRange)
                         Carry(e, ActiveEntry, ActiveExit, LinkSerial);
@@ -744,7 +759,10 @@ namespace BeyondSight.Core.Rules
             var entry = Battlefield.Nodes[entryIndex];
             var exit = Battlefield.Nodes[exitIndex];
             e.lane = exit.lane;
-            e.traveled = exit.s;
+            if (Battlefield.IsExit(entryIndex)) e.returned = true;
+            else if (Gathers && Battlefield.IsExit(exitIndex)) e.pinnedUntil = Time + Config.ambushHoldS;
+            float overflow = Gathers ? Math.Max(0f, e.traveled - entry.s) : 0f;
+            e.traveled = exit.s + overflow;
             e.visitedLinkSerial = serial;
             if (UpgradeAfterwave) e.exposedUntil = Time + AfterwaveS;   // U23 余波: takes more from now on
             // U05 凝霜余径 (M6-T3): exiting enemy leaves a trail zone on the EXIT lane; followers passing it get
@@ -1185,14 +1203,15 @@ namespace BeyondSight.Core.Rules
                 if (Time < e.slowUntil) eff *= e.slowFactor;
                 // An escort of the Boss keeps its pace while it marches behind it: it is the Boss's shield
                 if (e.escort) eff = Math.Min(eff, EscortPace(e));
+                if (Time < e.pinnedUntil) continue;
                 float prevTraveled = e.traveled;
                 e.traveled += eff * dt;
 
                 // rift crossing -> redirect (keeps hp/status; one pass per link serial)
-                if (LinkActive && e.visitedLinkSerial != LinkSerial)
+                if (LinkActive && e.visitedLinkSerial != LinkSerial && CanTravel(e, ActiveEntry))
                 {
                     var entry = Battlefield.Nodes[ActiveEntry];
-                    if (e.lane == entry.lane && prevTraveled < entry.s && e.traveled >= entry.s)
+                    if (e.lane == entry.lane && prevTraveled <= entry.s && e.traveled >= entry.s)
                         Carry(e, ActiveEntry, ActiveExit, LinkSerial);
                 }
 
@@ -1322,7 +1341,7 @@ namespace BeyondSight.Core.Rules
             {
                 var entryN = Battlefield.Nodes[ActiveEntry];
                 var exitN = Battlefield.Nodes[ActiveExit];
-                if (g.slot / 2 == entryN.lane && primary.traveled > entryN.s)
+                if (entryN.lane != exitN.lane && g.slot / 2 == entryN.lane && primary.traveled > entryN.s)
                 {
                     EnemyState chosen = null;
                     float best = float.MaxValue;

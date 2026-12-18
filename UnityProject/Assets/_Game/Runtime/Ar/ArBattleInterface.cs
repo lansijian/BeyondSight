@@ -269,7 +269,8 @@ namespace BeyondSight.Ar
         TMP_Text _riftTitle;
         readonly ArButton[] _riftGo = new ArButton[3];
         readonly TMP_Text[] _riftRow = new TMP_Text[3];
-        ArButton _riftCancel;
+        ArButton _riftCancel, _seal;
+        readonly int[] _routes = new int[3];
         // modal
         TMP_Text _modalTitle, _modalText;
         readonly ArButton[] _choose = new ArButton[3];
@@ -777,8 +778,8 @@ namespace BeyondSight.Ar
             if (s.Phase == RunPhase.Prep && s.Wave == 0 && NoGuards(s))
                 return "点击卡片再点塔位部署 · 或把卡片拖到塔位 · 然后开始潮汐";
             if (s.Phase == RunPhase.Prep && NoGuards(s) && s.Crystals < 35) return "晶石不足 · 开始下一潮赢回晶石";
-            if (s.Phase == RunPhase.Prep) return "整备 · 补塔或开启裂隙 · 然后开始潮汐";
-            if (s.Phase == RunPhase.Wave) return s.LinkActive ? "裂隙已开 · 敌人正被改道" : "点击门可开启裂隙，把敌人改道";
+            if (s.Phase == RunPhase.Prep) return "整备 · 寒霜减速配合震弩聚敌 · 开始潮汐后可开门";
+            if (s.Phase == RunPhase.Wave) return s.LinkActive ? "裂隙已开 · 敌人正被改道" : s.BossActive ? "断界将免疫 · 外门送走随从破盾" : s.Wave <= 1 ? "点门选伏击 · 送入火力区并定身" : s.Wave == 2 ? "聚敌 · 跨路送到外门，配合寒霜与震弩" : "内门回流争取时间 · 每敌限一次";
             return " ";
         }
 
@@ -837,6 +838,7 @@ namespace BeyondSight.Ar
         {
             _rift.Back(ArTheme.Ink);
             _riftTitle = _rift.Text("riftTitle", 0.6f, 5.9f, 29.6f, 2.2f, 1.6f, ArTheme.Gold, TextAlignmentOptions.Left);
+            _seal = _rift.Button("seal", "封门护核", 20f, 6f, 10f, 2f, ArTheme.Bronze, () => { _battle.ArSeal(); CloseRift(); });
             _riftCancel = _rift.Button("riftCancel", "收起", 30.8f, 6.0f, 6.6f, 2.0f, ArTheme.InkLight, CloseRift);
             for (int i = 0; i < 3; i++)
             {
@@ -848,18 +850,28 @@ namespace BeyondSight.Ar
         void DrawRift(ArSnapshot s)
         {
             if (!_rift.Visible) return;
-            _riftTitle.text = "裂隙联结 · 消耗 " + s.RiftCost + " 能量" + (s.LinkActive ? " · 联结中 剩 " + Mathf.CeilToInt(s.LinkLeft) + " 秒" : s.LinkCooldownLeft > 0f ? " · 冷却 " + Mathf.CeilToInt(s.LinkCooldownLeft) + " 秒" : "");
-            for (int i = 0; i < 3 && i < s.Rifts.Length; i++)
+            int lane = _riftTarget.HasValue ? _riftTarget.Value.Index / 2 : 0;
+            _seal.Show = s.CanSeal;
+            _riftTitle.text = s.LinkActive ? "通道开启 · 剩 " + Mathf.CeilToInt(s.LinkLeft) + " 秒"
+                : s.LinkCooldownLeft > 0 ? "冷却 " + Mathf.CeilToInt(s.LinkCooldownLeft) + " 秒"
+                : "本路裂隙 · 持续 " + s.RiftDuration + " 秒 · 冷却 " + s.RiftCooldown + " 秒";
+            int row = 0;
+            for (int j = 0; j < s.Rifts.Length && row < 3; j++)
             {
-                ArRiftInfo r = s.Rifts[i];
-                bool picked = _riftTarget.HasValue && !_riftTarget.Value.IsPad && (_riftTarget.Value.Index == r.Entry || _riftTarget.Value.Index == r.Exit);
-                bool due = r.Ready && r.Entry == s.SuggestedRift;
-                _riftRow[i].text = (picked ? "▶ " : "") + (due ? "★ " : "") + r.EntryName + " → " + r.ExitName
-                    + (r.Ready ? "   <size=85%>持续 " + s.RiftDuration.ToString("0") + " 秒</size>" : "   <size=85%>" + r.Why + "</size>");
-                _riftRow[i].color = r.Ready ? ArTheme.Paper : ArTheme.PaperDim;
-                _riftGo[i].Show = r.Exit >= 0;
+                var r = s.Rifts[j];
+                if (r.Entry / 2 != lane) continue;
+                int i = row++;
+                _routes[i] = j;
+                _riftRow[i].text = r.Action + "  " + r.EntryName + " → " + r.ExitName + "  " + r.Cost + "能  "
+                    + (r.Ready ? r.Incoming + " 接近" : r.Why);
+                _riftRow[i].color = r.Ready ? (r.Entry == _riftTarget?.Index ? ArTheme.Gold : ArTheme.Paper) : ArTheme.PaperDim;
+                _riftGo[i].Show = true;
                 _riftGo[i].Enabled = r.Ready;
-                _riftGo[i].Press = OpenRift(i);
+            }
+            for (int i = row; i < 3; i++)
+            {
+                _riftRow[i].text = "";
+                _riftGo[i].Show = false;
             }
         }
 
@@ -977,7 +989,7 @@ namespace BeyondSight.Ar
             {
                 ArSnapshot s = Snapshot;
                 if (s == null || index < 0 || index >= s.Rifts.Length) return;
-                ArRiftInfo r = s.Rifts[index];
+                ArRiftInfo r = s.Rifts[_routes[index]];
                 if (r.Ready) _battle.ArOpenRift(r.Entry, r.Exit);
                 _riftTarget = null; _riftForced = false;
             };

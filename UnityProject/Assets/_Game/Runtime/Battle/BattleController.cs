@@ -1107,7 +1107,7 @@ namespace BeyondSight.Battle
 
         void TryActivateRift()
         {
-            Send(CommandType.ActivateRift);
+            Send(_state.SealRiftBlockReason() == null ? CommandType.SealRift : CommandType.ActivateRift);
         }
 
         void ProcessEvents()
@@ -1727,7 +1727,10 @@ namespace BeyondSight.Battle
             _fx.Burst(foot, 1.5f, BattleFx.Teal, 0.45f);
             MouthRing(exitNode, false);
             _linkCarried++; _lastArriveAt = Time.time; _lastExit = exitNode;
-            SndAt("rift_arrive", mouth);   // the carry's sound was at the entry; this is the way out (Q151)
+            bool reverse = Battlefield.IsExit(_state.ActiveEntry);
+            SndAt("rift_arrive", mouth, reverse ? .72f : 1f);
+            if (Boot.LaunchContext.HasSpatialInput && _state.LinkActive)
+                Toast(LinkAction(_state.ActiveEntry, exitNode) + " · 已转移 " + _linkCarried + (reverse ? " · 争取时间" : Battlefield.IsExit(exitNode) ? " · 出口定身" : " · 集中火力"));   // the carry's sound was at the entry; this is the way out (Q151)
             _particles.RiftArrive(mouth, v.HitPoint);
             // The runner films a unit coming out of the opening from here (FxShot.Reform stands in front of the exit).
             if (exitNode >= 0 && exitNode < Battlefield.Nodes.Length)
@@ -3241,7 +3244,8 @@ namespace BeyondSight.Battle
             {
                 bool ready = _state.RiftEntryPreview >= 0 && _state.RiftExitPreview >= 0 &&
                              _state.IsLinkAllowed(_state.RiftEntryPreview, _state.RiftExitPreview) && !_state.LinkActive;
-                if (HudSkin.Button(new Rect(x, y, bw, bh), "开启裂隙", f, 16f, ready, ready, "R")) TryActivateRift();
+                bool seal = _state.SealRiftBlockReason() == null;
+                if (HudSkin.Button(new Rect(x, y, bw, bh), seal ? "封门护核" : "开启裂隙", f, 16f, ready || seal, ready || seal, "R")) TryActivateRift();
                 if (HudSkin.Button(new Rect(x - bw - 10f * s, y, bw, bh), "清除选择", f, 16f, false, true, "右键")) Send(CommandType.CancelSelection);
             }
         }
@@ -4220,7 +4224,7 @@ namespace BeyondSight.Battle
             // ready. Wait for a unit about to cross the entry, so that the capture films a unit being carried.
             if (_shotScript && ShotRunner.HasGate("fxredir") && !UnitNearsEntry(linkEntry)) return;
             if (Send(CommandType.SelectRiftEntry, linkEntry) && Send(CommandType.SelectRiftExit, linkExit))
-                Send(CommandType.ActivateRift);
+                Send(_state.SealRiftBlockReason() == null ? CommandType.SealRift : CommandType.ActivateRift);
         }
 
         // -bsAutoBuild "<slot><type>...": the scripted player's build written out slot by slot, in the simulator's

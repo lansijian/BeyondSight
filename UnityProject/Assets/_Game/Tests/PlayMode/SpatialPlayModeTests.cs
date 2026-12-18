@@ -1253,7 +1253,7 @@ namespace BeyondSight.Tests
                         yield return Pick(false, s.Rifts[row].Entry);
                         Assert.That(_ui.Rift.Visible, Is.True, "the rift panel is up in the tray's place");
                         Assert.That(_ui.Console.Visible, Is.False, "and the tray has stepped aside for it");
-                        yield return Press("Rift", "riftGo" + row);
+                        yield return Press("Rift", "riftGo" + (row / 3));
                         Assert.That(_ui.Console.Visible, Is.True, "the tray is back once the rift is opened");
                         riftOpened = true;
                         continue;

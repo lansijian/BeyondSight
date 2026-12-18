@@ -29,6 +29,8 @@ namespace BeyondSight.Battle
 
     public sealed class ArRiftInfo
     {
+        public int Cost, Incoming;
+        public string Action;
         public int Entry;
         public int Exit;
         public string EntryName;
@@ -61,7 +63,7 @@ namespace BeyondSight.Battle
         public string ResultText;
         public int SelectedGuard, PendingSlot;
         public int RiftEntry, RiftExit;
-        public bool LinkActive;
+        public bool LinkActive, CanSeal;
         public float LinkLeft, LinkCooldownLeft;
         public int RiftCost;
         /// <summary>The entry of the link the game's own scripted player would open now (the one enemies are at), -1 when none is due.</summary>
@@ -124,7 +126,7 @@ namespace BeyondSight.Battle
                 PendingSlot = s.PendingSlot,
                 RiftEntry = s.RiftEntryPreview,
                 RiftExit = s.RiftExitPreview,
-                LinkActive = s.LinkActive,
+                LinkActive = s.LinkActive, CanSeal = s.SealRiftBlockReason() == null,
                 LinkLeft = s.LinkActive ? Mathf.Max(0f, s.LinkActiveUntil - s.Time) : 0f,
                 LinkCooldownLeft = Mathf.Max(0f, s.LinkReadyAt - s.Time),
                 RiftCost = config.riftCost,
@@ -160,23 +162,23 @@ namespace BeyondSight.Battle
                     UnlockCost = config.SlotUnlockCost(i),
                 };
             }
-            snapshot.Rifts = new ArRiftInfo[Battlefield.Entries.Length];
+            snapshot.Rifts = new ArRiftInfo[s.LinkCount];
             for (int i = 0; i < snapshot.Rifts.Length; i++)
             {
-                int entry = Battlefield.Entries[i];
-                int exit = s.ChartExit != null && i < s.ChartExit.Length && s.ChartExit[i] >= 0 ? s.ChartExit[i] : -1;
+                s.GetLink(i, out int entry, out int exit);
                 // Whether a link may be opened is the rules' own verdict for this wave's chart (the fixed table of pairs is one chart mode only).
                 bool permitted = exit >= 0 && s.IsLinkAllowed(entry, exit);
                 string why = "";
-                if (s.Phase != RunPhase.Prep && s.Phase != RunPhase.Wave) why = "现在不能开启";
+                if (s.Phase != RunPhase.Wave) why = "潮汐中开启";
                 else if (s.LinkActive) why = "联结进行中";
                 else if (Mathf.Max(0f, s.LinkReadyAt - s.Time) > 0f) why = "冷却中 " + Mathf.CeilToInt(Mathf.Max(0f, s.LinkReadyAt - s.Time)) + " 秒";
                 else if (!permitted) why = "这两座门不相连";
-                else if (s.RiftEnergy < config.riftCost) why = "裂隙能量不足";
+                else if (s.RiftEnergy < s.LinkCost(entry)) why = "裂隙能量不足";
                 snapshot.Rifts[i] = new ArRiftInfo
                 {
                     Entry = entry, Exit = exit,
-                    EntryName = NodeName(entry), ExitName = exit >= 0 ? NodeName(exit) : "—",
+                    Cost = s.LinkCost(entry), Action = LinkAction(entry, exit), Incoming = Approaching(entry),
+                    EntryName = GateTitle(entry), ExitName = GateTitle(exit),
                     Permitted = permitted, Ready = why == "", Why = why,
                 };
             }
@@ -228,6 +230,8 @@ namespace BeyondSight.Battle
             if (_state.PendingSlot >= 0 || _state.RiftEntryPreview >= 0 || _state.RiftExitPreview >= 0)
                 Send(CommandType.CancelSelection);
         }
+
+        public void ArSeal() => Send(CommandType.SealRift);
 
         public bool ArOpenRift(int entry, int exit)
         {

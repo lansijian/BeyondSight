@@ -154,7 +154,7 @@ namespace BeyondSight.Tests
             Assert.AreEqual(260, cfg.guardMaxHp, "guard durability");
             Assert.AreEqual(100, cfg.coreHp, "core life");
             Assert.AreEqual(0, cfg.killBounty, "crystals per kill (the GDD pays 0; 3 until 2026-11-27)");
-            float[] damage = { 26.4f, 66f, 3.6f };                    // 22, 55, 3 in RulesConfig, x the Standard row
+            float[] damage = { 26.4f, 66f, 12f };                    // 22, 55, 10 in RulesConfig, x the Standard row
             float[] interval = { 1.5f, 2.2f, 1.2f };
             for (int i = 0; i < cfg.guards.Length; i++)
             {

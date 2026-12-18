@@ -16,7 +16,8 @@ namespace BeyondSight.Core.Rules
         Recenter,          // presentation-level; logged only
         MoveGuard,         // M6 U08: prep relocation, payloadA = from slot, payloadB = to slot
         UnlockSlot,        // V10 S26 加满放塔位置: payloadA = slot index to buy open
-        ChooseUpgrade      // 2026-11-27 波次强化: payloadA = upgrade id 1..12, one of those on offer in the prep
+        ChooseUpgrade,     // 2026-11-27 波次强化: payloadA = upgrade id 1..12, one of those on offer in the prep
+        SealRift
     }
 
     public struct GameCommand

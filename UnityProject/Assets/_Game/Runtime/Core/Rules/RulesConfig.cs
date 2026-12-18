@@ -136,7 +136,7 @@ namespace BeyondSight.Core.Rules
     ///   AnyLane       every entry leads to any inner gate (27 charts)
     /// A link never leads away from the core: an enemy always comes out of the exit nearer to it than it went in.
     /// </summary>
-    public enum RiftChartMode { Fixed, Permutation, Cycle, CrossLane, AnyLane }
+    public enum RiftChartMode { Fixed, Permutation, Cycle, CrossLane, AnyLane, Gather, Tactical }
 
     public sealed class RulesConfig
     {
@@ -166,7 +166,8 @@ namespace BeyondSight.Core.Rules
         // +6.4 / +2.7. Used blindly or wrongly every mode lost 2 to 19. The modes with same-lane links are the
         // weakest: a link that stays on a lane only shortens the walk. Cycle and CrossLane are worth the same;
         // CrossLane has eight charts to Cycle's two.
-        public RiftChartMode riftChartMode = RiftChartMode.CrossLane;
+        public RiftChartMode riftChartMode = RiftChartMode.Tactical;
+        public float ambushHoldS = 2.8f;
 
         // The core defends itself (2026-11-27): it locks the enemy nearest to it inside coreRange, charges for
         // coreChargeS, and releases one jade bolt. It never fires between two releases sooner than
@@ -224,7 +225,7 @@ namespace BeyondSight.Core.Rules
         {
             new GuardDef { id="bolt",    name="震弩",   cost=40, damage=22f, attackIntervalS=1.5f, range=5.5f, aoeRadius=1.3f, armorIgnoredFraction=0f,  slowFraction=0f,    slowDurationS=0f },
             new GuardDef { id="piercer", name="贯甲弩", cost=50, damage=55f, attackIntervalS=2.2f, range=7.0f, aoeRadius=0f,   armorIgnoredFraction=0.5f, slowFraction=0f,    slowDurationS=0f },
-            new GuardDef { id="frost",   name="掌霜仪", cost=35, damage=3f,  attackIntervalS=1.2f, range=5.5f, aoeRadius=0f,   armorIgnoredFraction=0f,  slowFraction=0.35f, slowDurationS=2f },
+            new GuardDef { id="frost",   name="掌霜仪", cost=35, damage=10f,  attackIntervalS=1.2f, range=5.5f, aoeRadius=0f,   armorIgnoredFraction=0f,  slowFraction=0.35f, slowDurationS=2f },
         };
 
         // 2026-11-27: an armoured soldier has 200 life behind armour 0.6 (160 behind 0.45), a runner costs the core

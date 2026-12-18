@@ -1,5 +1,6 @@
 // One simulated run: commands in, Tick(dt), and everything measured from public state and the event log.
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -35,13 +36,14 @@ namespace BeyondSight.Sim
         public float GuidedDamage;
         public float[] DmgByGuard = new float[3];              // by the guard type that fired (guided shots count for their guard)
         public float DmgOther;                                  // synergy and chain hits
+        public float PathDelta;
         public int RiftEnergySpent, RiftEnergyGained;           // activations, against regen and the top-up at wave settle
         public int CrystalsSpent, CrystalsEarned;               // guards placed, against wave rewards and kill bounties
         public int[] CrystalsByGuard = new int[3];              // crystals spent on each guard type
         // Every link there is: the three outer gates by the three inner gates (2026-11-27; until then only the four
         // of the Fixed table had a cell). Index = entry (L1 0, M1 1, R1 2) * 3 + exit (L2 0, M2 1, R2 2).
-        public int[] PairActivations = new int[9], PairRedirects = new int[9];
-        public static readonly string[] PairNames = { "L1>L2", "L1>M2", "L1>R2", "M1>L2", "M1>M2", "M1>R2", "R1>L2", "R1>M2", "R1>R2" };
+        public int[] PairActivations = new int[18], PairRedirects = new int[18];
+        public static readonly string[] PairNames = { "L1>L2", "L1>M2", "L1>R2", "M1>L2", "M1>M2", "M1>R2", "R1>L2", "R1>M2", "R1>R2", "L1>M1", "L1>R1", "M1>L1", "M1>R1", "R1>L1", "R1>M1", "L2>L1", "M2>M1", "R2>R1" };
         public int CrystalsEnd;
 
         // ---- core attack (2026-11-27): what the core's own bolts did, counted apart from every guard
@@ -319,7 +321,17 @@ namespace BeyondSight.Sim
                                 if (en.id == id) { r.RedirectedHpSum += en.hp / s.Config.enemies[en.type].hp; break; }
                             int via = p.IndexOf("via ", StringComparison.Ordinal);
                             int pj = via >= 0 ? PairIndex(p.Substring(via + 4)) : -1;
-                            if (pj >= 0) r.PairRedirects[pj]++;
+                            if (pj >= 0)
+                            {
+                                r.PairRedirects[pj]++;
+                                string[] pair = SimResult.PairNames[pj].Split('>');
+                                float Left(string gate)
+                                {
+                                    var n = Array.Find(Battlefield.Nodes, x => x.name == gate);
+                                    return Battlefield.Lanes[n.lane].totalLength - n.s;
+                                }
+                                r.PathDelta += Left(pair[1]) - Left(pair[0]);
+                            }
                             break;
                         }
                         case EventType.ProjectileReturn:
@@ -431,7 +443,7 @@ namespace BeyondSight.Sim
                 if (Battlefield.Nodes[i].name == parts[0]) entry = i;
                 if (Battlefield.Nodes[i].name == parts[1]) exit = i;
             }
-            return GameState.EntryOrdinal(entry) >= 0 && Battlefield.IsExit(exit) ? GameState.EntryOrdinal(entry) * 3 + (exit - 1) / 2 : -1;
+            return Array.IndexOf(SimResult.PairNames, name);
         }
 
         // "... slot=3 -5": the damage is the number after the last " -".
@@ -467,7 +479,7 @@ namespace BeyondSight.Sim
             "upgradesTaken,upgradeIds," +
             // the Boss fight (2026-11-27, appended)
             "bossFought,coreAtBoss,bossT,bossHpEnd,bossPhase,bossCoreDmg,slamGuardHits,escortsRedirected,breakExit," +
-            "bossDmgBolt,bossDmgPiercer,bossDmgFrost,bossDmgCore";
+            "bossDmgBolt,bossDmgPiercer,bossDmgFrost,bossDmgCore,pathDelta,gathered,returned";
 
         public static string RunRow(SimResult r)
         {
@@ -493,6 +505,7 @@ namespace BeyondSight.Sim
             cells.Add(r.BossFought ? 1 : 0); cells.Add(r.BossFought ? (object)r.CoreAtBoss : ""); cells.Add(r.BossFought ? (object)N(r.BossT) : ""); cells.Add(r.BossFought ? (object)N(r.BossHpEnd) : "");
             cells.Add(r.BossFought ? (object)r.BossPhase : ""); cells.Add(r.BossCoreDamage); cells.Add(r.SlamGuardHits); cells.Add(r.EscortsRedirected); cells.Add(r.BossBreakExit);
             cells.Add(N(r.BossDmgByGuard[0])); cells.Add(N(r.BossDmgByGuard[1])); cells.Add(N(r.BossDmgByGuard[2])); cells.Add(N(r.BossDmgByCore));
+            cells.Add(N(r.PathDelta)); cells.Add(r.PairRedirects.Skip(9).Take(6).Sum()); cells.Add(r.PairRedirects.Skip(15).Sum());
             return Csv.Row(cells.ToArray());
         }
 

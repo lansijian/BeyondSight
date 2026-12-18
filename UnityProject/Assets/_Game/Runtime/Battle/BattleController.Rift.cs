@@ -26,6 +26,7 @@ namespace BeyondSight.Battle
         static readonly Color[] LaneInk = { HudSkin.Srgb(0.98f, 0.60f, 0.46f), HudSkin.Srgb(0.99f, 0.86f, 0.46f), HudSkin.Srgb(0.58f, 0.93f, 0.66f) };
 
         static string GateTitle(int node) => node >= 0 && node < GateTitles.Length ? GateTitles[node] : "-";
+        static string LinkAction(int a, int b) => Battlefield.IsExit(a) ? "回流" : Battlefield.IsExit(b) ? "伏击" : "聚敌";
         static string LinkTitle(int entry, int exit) => GateTitle(entry) + " → " + GateTitle(exit);
         static Color LaneColor(int lane) => LaneInk[lane >= 0 && lane < 3 ? lane : 1];
 
@@ -101,7 +102,7 @@ namespace BeyondSight.Battle
             for (int i = 0; i < foes.Count; i++)
             {
                 var e = foes[i];
-                if (!e.alive || e.lane != node.lane || e.charging || e.engagedSlot >= 0) continue;
+                if (!_state.CanTravel(e, entry) || e.lane != node.lane || e.charging || e.engagedSlot >= 0) continue;
                 if (e.traveled >= node.s || e.traveled < node.s - _state.Config.enemies[e.type].speed * _state.Config.riftDurationS) continue;
                 n++;
             }
@@ -122,9 +123,11 @@ namespace BeyondSight.Battle
             for (int i = 0; i < foes.Count; i++)
             {
                 var e = foes[i];
-                if (!e.alive || e.lane != a.lane || e.charging || e.engagedSlot >= 0) continue;
+                if (!_state.CanTravel(e, entry) || e.lane != a.lane || e.charging || e.engagedSlot >= 0) continue;
                 float speed = _state.Config.enemies[e.type].speed;
                 if (e.traveled >= a.s || e.traveled < a.s - speed * _state.Config.riftDurationS) continue;
+                if (Battlefield.IsExit(exit) && _state.Config.riftChartMode == RiftChartMode.Tactical)
+                    gain += _state.Config.ambushHoldS * (FireRest(b.lane, b.s) - FireRest(b.lane, b.s + 1f));
                 gain += (FireRest(b.lane, b.s) - FireRest(a.lane, a.s)) / Mathf.Max(0.05f, speed);
             }
             return gain;
@@ -133,7 +136,7 @@ namespace BeyondSight.Battle
         // ---------------------------------------------------------------- the chart panel
 
         Memo _mRiftTitle, _mRiftFoot;
-        readonly Memo[] _mRows = new Memo[8];
+        readonly Memo[] _mRows = new Memo[9];
         int _rows;
         const float GainGood = 20f, GainBad = -20f;   // life, over the units approaching: above it a link reads "有利", below "不利"
 
@@ -188,7 +191,7 @@ namespace BeyondSight.Battle
                 if (n > 0) { float g = LinkGain(entry, exit); verdict = g > GainGood ? 1 : g < GainBad ? -1 : 0; }
                 // 断界将's escorts are its shield: carried off its lane they are none, whatever the fire at the exit.
                 if (wave && !active && EscortsApproaching(entry) > 0) verdict = 2;
-                int state = !wave ? 0 : active ? 1 : open ? 2 : s.Time < s.LinkReadyAt ? 3 : s.RiftEnergy < s.Config.riftCost ? 4 : n > 0 ? 5 : 6;
+                int state = !wave ? 0 : active ? 1 : open ? 2 : s.Time < s.LinkReadyAt ? 3 : s.RiftEnergy < s.LinkCost(entry) ? 4 : n > 0 ? 5 : 6;
                 bool lively = active || picked || (state == 5 && verdict >= 1) || (state == 6 && wave);
 
                 // The row's ground.
@@ -202,7 +205,7 @@ namespace BeyondSight.Battle
                 HudSkin.Shape(new Rect(row.x + 4f * k, row.y + 5f * k, 4f * k, row.height - 10f * k), LaneColor(entryNode.lane));
                 HudSkin.Shape(new Rect(row.x + 14f * k, row.y + 7f * k, 10f * k, 10f * k), LaneColor(exitNode.lane));
                 Color nameInk = lively ? HudSkin.Ivory : HudSkin.InkDim;
-                HudSkin.Label(new Rect(row.x + 30f * k, row.y + 1f * k, 196f * k, row.height - 2f * k), GateTitle(entry) + "   →   " + GateTitle(exit), f, 14f, nameInk, TextAnchor.MiddleLeft);
+                HudSkin.Label(new Rect(row.x + 30f * k, row.y + 1f * k, 196f * k, row.height - 2f * k), LinkAction(entry,exit) + " " + s.LinkCost(entry) + "   " + LinkTitle(entry,exit), f, 14f, nameInk, TextAnchor.MiddleLeft);
 
                 if (_mRows[i].Stale(((long)state << 24) | ((long)(verdict + 1) << 16) | (long)(n << 8) | (uint)secs, picked ? 1 : 0))
                 {
@@ -255,11 +258,11 @@ namespace BeyondSight.Battle
             float fill = open || !cool ? 1f : Mathf.Clamp01(1f - (s.LinkReadyAt - s.Time) / s.Config.riftCooldownS);
             HudSkin.Shape(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bar.width * fill), bar.height), open ? HudSkin.Jade : cool ? HudSkin.Amber : HudSkin.Good);
             int left = cool ? Mathf.CeilToInt(s.LinkReadyAt - s.Time) : 0;
-            if (_mRiftFoot.Stale(wave ? 1 : 0, open ? 1 : 0, cool ? 1 : 0, left))
-                _mRiftFoot.Text = !wave ? "每潮重排：先按它布好火力，潮汐开始后才能开启"
+            if (_mRiftFoot.Stale(wave ? 1 : 0, open ? 1 : 0, cool ? 1 : 0, open ? Mathf.CeilToInt(s.LinkActiveUntil - s.Time) : left))
+                _mRiftFoot.Text = !wave ? "外门伏击定身 · 聚敌配震弩 · 内门回流每敌一次"
                                       : open ? "通道开启中 " + Mathf.CeilToInt(Mathf.Max(0f, s.LinkActiveUntil - s.Time)) + " 秒"
-                                              : cool ? "冷却 " + left + " 秒    每次开启耗 " + s.Config.riftCost + " 裂能，持续 " + s.Config.riftDurationS + " 秒"
-                                                     : "点一条通道选中，再点一次或按 R 开启    每次耗 " + s.Config.riftCost + " 裂能";
+                                              : cool ? "冷却 " + left + " 秒    持续 " + s.Config.riftDurationS + " 秒"
+                                                     : "点击预览，再点或按 R 开启 · 数字为裂能 · 冷却 " + s.Config.riftCooldownS + " 秒";
             // (InkMuted until 2026-11-27: the line could hardly be read on the panel's glass, Evidence/Q105_prep.)
             HudSkin.Label(new Rect(r.x + 14f * k, r.yMax - 23f * k, r.width - 28f * k, 18f * k), _mRiftFoot.Text, f, 12f, HudSkin.InkDim);
             _riftRect = r;
@@ -272,7 +275,7 @@ namespace BeyondSight.Battle
         // field all through a wave, all saying the same thing. The lanes are named on the gates and in the panel;
         // what the lines should say is which link matters now.
         static readonly Color LinkInk = HudSkin.Srgb(0.80f, 0.90f, 0.86f);
-        readonly Rect[] _rowRects = new Rect[8];       // last frame's rows of the chart panel (DrawRiftStatus)
+        readonly Rect[] _rowRects = new Rect[9];       // last frame's rows of the chart panel (DrawRiftStatus)
         int _hoverRow = -1;                            // the row of the chart the mouse is on
         // What the link that is open (or was) has done: how many units it has let out, when the last one came, and
         // where (2026-11-30). Said under the exit's name for a moment after each arrival, and once more when the link
@@ -306,6 +309,7 @@ namespace BeyondSight.Battle
                 {
                     s.GetLink(i, out int a, out int b);
                     if (a < 0) break;
+                    if (_rows > 4 && _hoverRow != i && s.RiftEntryPreview != a) continue;
                     bool picked = !s.LinkActive && s.RiftEntryPreview == a && s.RiftExitPreview == b;
                     bool touched = !s.LinkActive && !picked && (s.RiftEntryPreview == a || s.RiftExitPreview == b);
                     bool over = !s.LinkActive && i == _hoverRow;
@@ -435,7 +439,7 @@ namespace BeyondSight.Battle
             for (int i = 0; i < _state.LinkCount; i++)
             {
                 _state.GetLink(i, out int a, out int b);
-                if (a < 0) continue;
+                if (a < 0 || _state.LinkCost(a) > _state.RiftEnergy) continue;
                 int n = Approaching(a);
                 if (n < 1) continue;
                 if (_autoRift == "best") { if (n > bestCount) { bestCount = n; pick = i; } }
@@ -471,7 +475,7 @@ namespace BeyondSight.Battle
         {
             var gate = Battlefield.Nodes[entry];
             var boss = _state.BossUnit;
-            if (boss == null || boss.lane != gate.lane) return 0;
+            if (!Battlefield.IsEntry(entry) || boss == null || boss.lane != gate.lane) return 0;
             float reach = _state.Config.enemies[boss.type].speed * _state.Config.riftDurationS * 0.9f;
             int n = 0;
             for (int i = 0; i < _state.Enemies.Count; i++)

@@ -69,9 +69,43 @@ namespace BeyondSight.Tests
         // ---------------------------------------------------------------- the rift chart
 
         [Test]
-        public void Chart_DefaultIsCrossLane()
+        public void Chart_DefaultIsTactical()
         {
-            Assert.AreEqual(RiftChartMode.CrossLane, new RulesConfig().riftChartMode);
+            Assert.AreEqual(RiftChartMode.Tactical, new RulesConfig().riftChartMode);
+        }
+
+        [Test]
+        public void Tactical_BoundaryCostAndOneReturnPerLife()
+        {
+            var s = Quiet(RiftChartMode.Tactical, false);
+            Assert.AreEqual(9, s.LinkCount);
+            for (int i = 0; i < 9; i++)
+            {
+                s.GetLink(i, out int a, out int b);
+                Assert.IsTrue(s.IsLinkAllowed(a,b));
+            }
+            Assert.IsFalse(s.IsLinkAllowed(1,4));
+            Assert.IsTrue(Do(s, CommandType.BeginWave));
+            var e = new EnemyState { alive=true, id=90, lane=0, traveled=12.8f, hp=32f, slowFactor=.5f, slowUntil=4 };
+            s.Enemies.Add(e);
+            Assert.IsTrue(Do(s, CommandType.SelectRiftEntry,1));
+            Assert.IsTrue(Do(s, CommandType.SelectRiftExit,0));
+            s.RiftEnergy = 2;
+            Assert.IsFalse(Do(s, CommandType.ActivateRift));
+            Assert.AreEqual(2, s.RiftEnergy);
+            s.RiftEnergy = 3;
+            Assert.IsTrue(Do(s, CommandType.ActivateRift));
+            s.Tick(.1f);
+            Assert.AreEqual(0, s.RiftEnergy);
+            Assert.AreEqual(3.08f, e.traveled, .001f);
+            Assert.AreEqual(32f, e.hp);
+            Assert.AreEqual(4f, e.slowUntil);
+            Assert.IsFalse(s.CanTravel(e,1));
+            Assert.IsTrue(s.CanTravel(e,0));
+            s.UpgradeEmergencySealEnabled = true;
+            Assert.IsTrue(Do(s, CommandType.SealRift));
+            Assert.IsFalse(s.LinkActive);
+            Assert.Greater(s.LinkReadyAt, s.Time);
         }
 
         [Test]
@@ -1139,9 +1173,9 @@ namespace BeyondSight.Tests
                 for (int n = 0; n < 26; n++) gs.Tick(Dt);            // 1.3 s: the frost tower's second shot (every 1.2 s)
                 return gs;
             };
-            Assert.AreEqual(300f - 3f - 3f, hitTwice(false).Enemies[0].hp, 0.01f, "a frost tower's two shots, 3 each");
+            Assert.AreEqual(300f - 10f - 10f, hitTwice(false).Enemies[0].hp, 0.01f, "a frost tower's two shots, 10 each");
             GameState bitten = hitTwice(true);
-            Assert.AreEqual(300f - 3f - 3f * 1.3f, bitten.Enemies[0].hp, 0.01f, "the first shot meets a unit that is not slowed yet; the second a chilled one");
+            Assert.AreEqual(300f - 10f - 10f * 1.3f, bitten.Enemies[0].hp, 0.01f, "the first shot meets a unit that is not slowed yet; the second a chilled one");
         }
     }
 }
