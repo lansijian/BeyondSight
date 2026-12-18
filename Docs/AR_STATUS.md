@@ -1,8 +1,8 @@
 # AR status
 
-## 赛事体验升级 · 2026-12-18 · 待重新构建 versionCode 10
+## 赛事体验升级 · 2026-12-18 · APK BUILT versionCode 10
 
-基于首轮佩戴包继续做受控升级。界核攻击范围由 4.5 提至 5.2 规则单位，伤害由 14 提至 16，仍保留蓄能与单目标限制。三张 AR 塔卡现在加载已有真实塔缩略图。首潮提示明确引导第一次伏击，建议路线在可用时高亮，六门战术仍由规则核心决定。塔模型运行时整体放大 8%，损毁时保留 0.9 秒的倾倒、缩小、碎片和冲击环。无地图、SDK、控制器或放置逻辑改动。Unity 无图形脚本编译通过。尚未为本轮重新生成 APK，待构建后重新覆盖 Station Pro。
+基于首轮佩戴包继续做受控升级。界核攻击范围由 4.5 提至 5.2 规则单位，伤害由 14 提至 16，仍保留蓄能与单目标限制。三张 AR 塔卡现在加载已有真实塔缩略图。首潮提示明确引导第一次伏击，建议路线在可用时高亮，六门战术仍由规则核心决定。塔模型运行时整体放大 8%，损毁时保留 0.9 秒的倾倒、缩小、碎片和冲击环。无地图、SDK、控制器或放置逻辑改动。Unity 无图形脚本编译通过。APK 0.9.1-competition-test2 已生成并覆盖 Station Pro，等待佩戴。
 
 ---
 
@@ -242,3 +242,4 @@ fixed and tested.
 AR04, by `Docs/NEXT_PHASE_AR04.md` — requirements only, nothing started: health and battle information on the AR
 battlefield (P0) and the six rift gates as the core strategic mechanism (P0), each beginning with a review of
 what the rules already do; taking over a guard (P1) and balance with attack presentation (P1) after them.
+
