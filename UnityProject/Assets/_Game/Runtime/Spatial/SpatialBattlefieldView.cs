@@ -106,6 +106,9 @@ namespace BeyondSight.Spatial
                 m.Go.transform.localScale = Vector3.one * (hover || flash ? 0.024f : 0.016f) / scale;
             }
             DrawRay(frame);
+            var live = Battle.BattleController.Live;
+            if (live != null && Interface != null)
+                live.ArIndicators(Interface, Controller.Space.ToSceneRay(frame.Pointer.ToRay()), scale, Controller.State == PlacementState.Placed);
         }
 
         void OnSelected(SpatialTarget target)

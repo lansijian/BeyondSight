@@ -847,6 +847,24 @@ namespace BeyondSight.Ar
             }
         }
 
+        public ArRiftInfo PreviewRoute
+        {
+            get
+            {
+                if (!_rift.Visible || !_riftTarget.HasValue || Snapshot == null) return null;
+                int pick = -1;
+                for (int i = 0; i < 3; i++)
+                {
+                    if (!_riftGo[i].Show) continue;
+                    int j = _routes[i];
+                    if (j >= Snapshot.Rifts.Length) continue;
+                    if (_hoverButton == _riftGo[i]) return Snapshot.Rifts[j];
+                    if (pick < 0 && Snapshot.Rifts[j].Entry == _riftTarget.Value.Index) pick = j;
+                }
+                return pick < 0 ? null : Snapshot.Rifts[pick];
+            }
+        }
+
         void DrawRift(ArSnapshot s)
         {
             if (!_rift.Visible) return;

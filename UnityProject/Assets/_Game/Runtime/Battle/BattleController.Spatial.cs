@@ -187,9 +187,12 @@ namespace BeyondSight.Battle
                 foreach (var card in _upgrade.Offers)
                     if (card != null)
                         snapshot.Upgrades.Add(new ArUpgradeInfo { Id = card.id, Name = card.name, School = card.school, Text = card.text });
-            snapshot.Kills = CountLog(BeyondSight.Core.Rules.EventType.EnemyKilled);
-            snapshot.Redirects = CountLog(BeyondSight.Core.Rules.EventType.RiftRedirected);
-            snapshot.GuardsLost = CountLog(BeyondSight.Core.Rules.EventType.GuardDestroyed);
+            if (_tally != null)
+            {
+                foreach (int count in _tally.Kills) snapshot.Kills += count;
+                snapshot.Redirects = _tally.Redirected;
+                snapshot.GuardsLost = _tally.GuardsLost;
+            }
             return snapshot;
         }
 
@@ -202,13 +205,6 @@ namespace BeyondSight.Battle
             if (pick < 0) return -1;
             s.GetLink(pick, out int entry, out int exit);
             return entry;
-        }
-
-        int CountLog(BeyondSight.Core.Rules.EventType type)
-        {
-            int n = 0;
-            foreach (var e in _state.Log.Events) if (e.type == type) n++;
-            return n;
         }
 
         // ---- orders: all through Send ----

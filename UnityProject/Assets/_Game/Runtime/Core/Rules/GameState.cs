@@ -3,7 +3,7 @@
 //
 // Invariants enforced here (GDD §03/§05 + engineering ADR):
 //  - command idempotency via (runId, phaseId, commandId)
-//  - rift: a link runs from an outer gate to an inner gate that the wave's chart allows (IsLinkAllowed;
+//  - rift: a link follows the current chart (ambush, gather or one return per life) (IsLinkAllowed;
 //    RulesConfig.riftChartMode: the Fixed table of GDD §03, or one chart per wave rolled from the seed, 2026-11-27),
 //    cost 2, duration 6s, cooldown 18s from activation,
 //    regen 1/12s battle-time only, top-up to >=3 at wave settle, one active link

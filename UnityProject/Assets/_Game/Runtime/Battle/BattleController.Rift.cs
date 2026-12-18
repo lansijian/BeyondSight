@@ -52,7 +52,8 @@ namespace BeyondSight.Battle
             bool same = _fireRest != null && _fireCore == s.Config.coreAttackEnabled && _fireCoreRange == s.Config.coreRange && _fireCoreDps == s.Config.coreDamage / s.Config.coreAttackIntervalS;
             for (int i = 0; same && i < guards.Length; i++)
                 same = _fireOf[i] == (guards[i] != null && guards[i].alive ? guards[i].type + 1 : 0);
-            if (same) return;
+            if (same && _fireWave == s.WaveIndex) return;
+            _fireWave = s.WaveIndex;
             for (int i = 0; i < guards.Length; i++) _fireOf[i] = guards[i] != null && guards[i].alive ? guards[i].type + 1 : 0;
             _fireCore = s.Config.coreAttackEnabled; _fireCoreRange = s.Config.coreRange; _fireCoreDps = s.Config.coreDamage / s.Config.coreAttackIntervalS;
             int lanes = Battlefield.Lanes.Length;

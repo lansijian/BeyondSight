@@ -66,13 +66,13 @@ namespace BeyondSight.Boot
             _probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
             _probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
             _probe.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.NoTimeSlicing;
-            _probe.resolution = 256;
+            _probe.resolution = LaunchContext.HasSpatialInput ? 128 : 256;
             _probe.size = new Vector3(260f, 120f, 260f);
             _probe.boxProjection = false;
             _probeIntensity = Num("-bsRefl", 1.0f);
             _probe.intensity = _probeIntensity;
             _probe.clearFlags = UnityEngine.Rendering.ReflectionProbeClearFlags.Skybox;
-            _sceneRefl = ShotRunner.Arg("-bsReflScene") != "0" && ShotRunner.Arg("-bsLook") != "classic";   // on by default; "-bsReflScene 0": sky only
+            _sceneRefl = !LaunchContext.HasSpatialInput && ShotRunner.Arg("-bsReflScene") != "0" && ShotRunner.Arg("-bsLook") != "classic";   // on by default; "-bsReflScene 0": sky only
             _probe.cullingMask = _sceneRefl ? ~0 : 0;   // default: sky only, keep self-reflection and flicker out
             _probe.farClipPlane = _sceneRefl ? 170f : 10f;
             // Asked for before the first frame is drawn (Q149, 2026-11-28). Until then it was asked for on the second

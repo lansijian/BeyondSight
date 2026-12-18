@@ -249,7 +249,7 @@ namespace BeyondSight.Battle
             _pierceMat = new Material(lit) { color = new Color(1f, 0.80f, 0.35f) };
             _frostMat = new Material(lit) { color = new Color(0.62f, 0.86f, 1f) };
             _spearMat = new Material(lit) { color = new Color(0.32f, 0.22f, 0.13f) };
-            _particles = new BattleParticles(_root, _cam);
+            _particles = new BattleParticles(_root, _cam, Boot.LaunchContext.HasSpatialInput ? 384 : 600);
             ShotRunner.ParticleShader = _particles.ShaderName;
             // -bsLink "key=value,..." overrides the look of the rift link for one launch (RiftLinkView.Tuning);
             // -bsLink 0 leaves the ribbon out, and the interface draws its straight dashed line while a link is open.
@@ -1781,7 +1781,7 @@ namespace BeyondSight.Battle
                 float rate;
                 switch (v.State)
                 {
-                    case RiftGateView.Look.Open:    rate = 26f; break;
+                    case RiftGateView.Look.Open:    rate = Boot.LaunchContext.HasSpatialInput ? 15f : 26f; break;
                     case RiftGateView.Look.Preview: rate = 9f;  break;
                     case RiftGateView.Look.Cooling: rate = 0f;  break;
                     default:                        rate = 1.1f; break;
