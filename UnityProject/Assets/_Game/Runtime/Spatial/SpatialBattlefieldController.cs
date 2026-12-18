@@ -216,7 +216,9 @@ namespace BeyondSight.Spatial
             float distance = halfWidth / Mathf.Tan(halfAngle) - Mathf.Min(0f, nearEdge);
             distance = Mathf.Clamp(distance, _config.AnchorDistanceMin, _config.AnchorDistanceMax);
             AnchorPosition = new Vector3(head.Position.x, head.Position.y - _config.PlacementPlaneBelowEyes, head.Position.z) + forward * distance;
-            AnchorRotation = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(_config.BattlefieldPitchDegrees, 0f, 0f);
+            // The battlefield faces the player from the -z side. A positive local x rotation turns its top normal
+            // away from the player, exposing the underside. Use the negative pitch for a front-facing overhead view.
+            AnchorRotation = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(-_config.BattlefieldPitchDegrees, 0f, 0f);
             AnchorHead = head;
             AnchorDistance = distance;
             _space.Set(AnchorPosition, AnchorRotation, InitialScale);
