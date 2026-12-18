@@ -755,7 +755,7 @@ namespace BeyondSight.Core.Rules
             BuildSpawnQueue(Config.waves[WaveIndex - 1]);
             _nextSpawnAt = Time + Config.firstSpawnDelayS;
             _nextRegenAt = Time + Config.riftRegenIntervalS;
-            OpenWaveRift(BusiestSpawnLane());
+            OpenWaveRift(RandomSpawnLane());
             Log.Add(Time, EventType.WaveStarted, "wave " + WaveIndex + " enemies=" + _spawnQueue.Count);
             return true;
         }
@@ -786,14 +786,13 @@ namespace BeyondSight.Core.Rules
                 " serial=" + LinkSerial + " wave opening, no energy cost, " + Config.riftDurationS + "s");
         }
 
-        int BusiestSpawnLane()
+        int RandomSpawnLane()
         {
             int[] counts = new int[Battlefield.Entries.Length];
             foreach (SpawnPlan plan in _spawnQueue) counts[plan.lane]++;
-            int lane = -1;
-            for (int i = 0; i < counts.Length; i++)
-                if (counts[i] > 0 && (lane < 0 || counts[i] > counts[lane])) lane = i;
-            return lane;
+            var active = new List<int>();
+            for (int i = 0; i < counts.Length; i++) if (counts[i] > 0) active.Add(i);
+            return active.Count == 0 ? -1 : active[_rng.NextInt(0, active.Count)];
         }
 
         // ------------------------------------------------------------------ choosing an upgrade (2026-11-27)
